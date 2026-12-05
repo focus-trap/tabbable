@@ -1,5 +1,11 @@
 const fixtures = require('../fixtures/fixtures');
-const { tabbable, focusable, getTabIndex } = require('../../src/index.js');
+const {
+  tabbable,
+  focusable,
+  isFocusable,
+  isTabbable,
+  getTabIndex,
+} = require('../../src/index.js');
 
 const getElementIds = function (elements) {
   return elements.map((el) => el.id);
@@ -226,5 +232,74 @@ describe('unit tests', () => {
         ]);
       });
     });
+  });
+});
+
+describe('contenteditable values', () => {
+  const options = { displayCheck: 'none' };
+
+  describe.each(['', 'true', 'TRUE', 'plaintext-only', 'PLAINTEXT-ONLY'])(
+    'valid contenteditable="%s"',
+    (value) => {
+      it('makes a div focusable and tabbable', () => {
+        const container = document.createElement('div');
+        const element = document.createElement('div');
+        element.setAttribute('contenteditable', value);
+        container.appendChild(element);
+        document.body.appendChild(container);
+
+        expect(isFocusable(element, options)).toBe(true);
+        expect(isTabbable(element, options)).toBe(true);
+        expect(getTabIndex(element)).toBe(0);
+        expect(focusable(container, options)).toEqual([element]);
+        expect(tabbable(container, options)).toEqual([element]);
+
+        container.remove();
+      });
+    }
+  );
+
+  describe.each(['false', 'FALSE', 'bogus', 'inherit', '0', 'true '])(
+    'non-editable contenteditable="%s"',
+    (value) => {
+      it('does not make a div focusable', () => {
+        const container = document.createElement('div');
+        const element = document.createElement('div');
+        element.setAttribute('contenteditable', value);
+        container.appendChild(element);
+        document.body.appendChild(container);
+
+        expect(isFocusable(element, options)).toBe(false);
+        expect(isTabbable(element, options)).toBe(false);
+        expect(getTabIndex(element)).toBe(-1);
+        expect(focusable(container, options)).toEqual([]);
+        expect(tabbable(container, options)).toEqual([]);
+
+        // an explicit tabindex still makes it a candidate
+        element.tabIndex = -1;
+        expect(isFocusable(element, options)).toBe(true);
+        expect(isTabbable(element, options)).toBe(false);
+        element.tabIndex = 0;
+        expect(focusable(container, options)).toEqual([element]);
+        expect(tabbable(container, options)).toEqual([element]);
+
+        container.remove();
+      });
+    }
+  );
+
+  it('does not include a descendant with an invalid value inside an editing host', () => {
+    const container = document.createElement('div');
+    container.innerHTML =
+      '<div id="host" contenteditable="true"><span id="child" contenteditable="inherit">Text</span></div>';
+    document.body.appendChild(container);
+
+    const host = container.querySelector('#host');
+    const child = container.querySelector('#child');
+    expect(isFocusable(child, options)).toBe(false);
+    expect(focusable(container, options)).toEqual([host]);
+    expect(tabbable(container, options)).toEqual([host]);
+
+    container.remove();
   });
 });
