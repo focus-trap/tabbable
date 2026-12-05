@@ -10,7 +10,9 @@ const candidateSelectors = [
   '[tabindex]:not(slot):not([inert]):not([inert] *)',
   'audio[controls]:not([inert]):not([inert] *)',
   'video[controls]:not([inert]):not([inert] *)',
-  '[contenteditable]:not([contenteditable="false"]):not([inert]):not([inert] *)',
+  '[contenteditable=""]:not([inert]):not([inert] *)',
+  '[contenteditable="true" i]:not([inert]):not([inert] *)',
+  '[contenteditable="plaintext-only" i]:not([inert]):not([inert] *)',
   'details>summary:first-of-type:not([inert]):not([inert] *)',
   'details:not([inert]):not([inert] *)',
 ];
