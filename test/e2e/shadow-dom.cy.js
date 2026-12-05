@@ -30,6 +30,93 @@ describe('web-components', () => {
     removeAllChildNodes(document.body);
   });
 
+  describe('inert shadow hosts', () => {
+    const options = { displayCheck: 'none', getShadowRoot: true };
+
+    // creates a shadow host inside `parent` with a button in its (open) shadow tree
+    const createHost = function (parent) {
+      const host = document.createElement('div');
+      host.attachShadow({ mode: 'open' }).innerHTML = '<button>inside</button>';
+      parent.appendChild(host);
+      return { host, button: host.shadowRoot.querySelector('button') };
+    };
+
+    // `inert` is a boolean attribute so any value, even 'false', makes the host inert
+    ['', 'true', 'false', 'inert', '1'].forEach((value) => {
+      describe(`inert="${value}"`, () => {
+        it('should exclude the shadow tree of an inert host', () => {
+          const container = document.createElement('div');
+          document.body.appendChild(container);
+          const { host, button } = createHost(container);
+          host.setAttribute('inert', value);
+
+          expect(host.inert, 'browser treats host as inert').to.eql(true);
+          expect(tabbable(container, options), 'tabbable').to.eql([]);
+          expect(focusable(container, options), 'focusable').to.eql([]);
+          expect(isTabbable(button, options), 'isTabbable').to.eql(false);
+          expect(isFocusable(button, options), 'isFocusable').to.eql(false);
+
+          host.removeAttribute('inert');
+
+          expect(tabbable(container, options), 'tabbable (active)').to.eql([
+            button,
+          ]);
+          expect(focusable(container, options), 'focusable (active)').to.eql([
+            button,
+          ]);
+          expect(isTabbable(button, options), 'isTabbable (active)').to.eql(
+            true
+          );
+          expect(isFocusable(button, options), 'isFocusable (active)').to.eql(
+            true
+          );
+        });
+
+        it('should exclude the shadow tree of a host nested in an inert host', () => {
+          const container = document.createElement('div');
+          document.body.appendChild(container);
+          const { host: outerHost } = createHost(container);
+          const { button } = createHost(outerHost.shadowRoot);
+          outerHost.setAttribute('inert', value);
+
+          expect(tabbable(container, options), 'tabbable').to.eql([]);
+          expect(focusable(container, options), 'focusable').to.eql([]);
+          expect(isTabbable(button, options), 'isTabbable').to.eql(false);
+          expect(isFocusable(button, options), 'isFocusable').to.eql(false);
+        });
+        ['slot', 'slot container'].forEach((target) => {
+          it(`should exclude content slotted into an inert ${target}`, () => {
+            const container = document.createElement('div');
+            document.body.appendChild(container);
+            const host = document.createElement('div');
+            host.attachShadow({ mode: 'open' }).innerHTML =
+              '<div><slot></slot></div>';
+            host.innerHTML = '<button>slotted</button>';
+            container.appendChild(host);
+            const button = host.querySelector('button');
+            const slot = host.shadowRoot.querySelector('slot');
+            const inertElement = target === 'slot' ? slot : slot.parentElement;
+            inertElement.setAttribute('inert', value);
+
+            expect(tabbable(container, options), 'tabbable').to.eql([]);
+            expect(focusable(container, options), 'focusable').to.eql([]);
+            expect(isTabbable(button, options), 'isTabbable').to.eql(false);
+            expect(isFocusable(button, options), 'isFocusable').to.eql(false);
+
+            inertElement.removeAttribute('inert');
+
+            expect(isTabbable(button, options), 'isTabbable (active)').to.eql(
+              true
+            );
+            expect(isFocusable(button, options), 'isFocusable (active)').to.eql(
+              true
+            );
+          });
+        });
+      });
+    });
+  });
+
   describe('isFocusable/isTabbable', () => {
     it('should separate shadow/light radio button groups', () => {
       const { container } = setupFixture(fixtures.shadowDomRadio, { window });

@@ -39,10 +39,9 @@ const getRootNode =
  */
 const isInert = function (node, lookUp = true) {
   // CAREFUL: JSDom does not support inert at all, so we can't use the `HTMLElement.inert`
-  //  JS API property; we have to check the attribute, which can either be empty or 'true';
-  //  if it's `null` (not specified) or 'false', it's an active element
-  const inertAtt = node?.getAttribute?.('inert');
-  const inert = inertAtt === '' || inertAtt === 'true';
+  //  JS API property; we have to check the attribute instead, and since it's a boolean
+  //  attribute, its mere presence makes the element inert, whatever its value (even 'false')
+  const inert = !!node?.hasAttribute?.('inert');
 
   // NOTE: this could also be handled with `node.matches('[inert], :is([inert] *)')`
   //  if it weren't for `matches()` not being a function on shadow roots; the following
@@ -58,6 +57,34 @@ const isInert = function (node, lookUp = true) {
         : isInert(node.parentNode)));
 
   return result;
+};
+
+/**
+ * Determines if a node is inert by way of an inert ancestor in the __flat tree__ (i.e. the
+ *  tree as rendered, with shadow DOM and slotted content), which includes inert shadow
+ *  hosts at any level of nesting, and inert containers of the slot it's assigned to.
+ * @param {Node} node
+ * @returns {boolean} True if `node` or any of its flat tree ancestors is inert; false
+ *  otherwise.
+ */
+// NOTE: neither the `[inert] *` candidate selector nor `isInert()`'s `closest()` look past
+//  a shadow root or into the slot an element is assigned to, so this walks up the flat
+//  tree instead: to the assigned slot if there is one, to the host from a shadow root,
+//  and to the parent otherwise.
+// CAREFUL: `assignedSlot` is always `null` for a slot in a __closed__ shadow root, so an
+//  element slotted into an inert container inside a closed shadow root isn't detected.
+const isInInertFlatTree = function (node) {
+  let current = node;
+  while (current) {
+    if (isInert(current, false)) {
+      return true;
+    }
+
+    const next = current.assignedSlot || current.parentNode;
+    // a shadow root (document fragment node type) can't be inert, but its host can be
+    current = next?.nodeType === 11 && next.host ? next.host : next;
+  }
+  return false;
 };
 
 /**
@@ -643,7 +670,10 @@ const isTabbable = function (node, options) {
   if (!node) {
     throw new Error('No node provided');
   }
-  if (matches.call(node, candidateSelector) === false) {
+  if (
+    matches.call(node, candidateSelector) === false ||
+    isInInertFlatTree(node)
+  ) {
     return false;
   }
   return isNodeMatchingSelectorTabbable(options, node);
@@ -658,7 +688,10 @@ const isFocusable = function (node, options) {
   if (!node) {
     throw new Error('No node provided');
   }
-  if (matches.call(node, focusableCandidateSelector) === false) {
+  if (
+    matches.call(node, focusableCandidateSelector) === false ||
+    isInInertFlatTree(node)
+  ) {
     return false;
   }
   return isNodeMatchingSelectorFocusable(options, node);
