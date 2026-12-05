@@ -228,3 +228,27 @@ describe('unit tests', () => {
     });
   });
 });
+
+describe.each(['', 'true', 'false', 'inert', '1'])(
+  'shadow hosts with inert="%s"',
+  (value) => {
+    it.each([
+      ['tabbable', tabbable],
+      ['focusable', focusable],
+    ])('%s excludes the shadow subtree', (_, query) => {
+      const container = document.createElement('div');
+      const host = document.createElement('div');
+      host.setAttribute('inert', value);
+      host.attachShadow({ mode: 'open' }).innerHTML = '<button>Inside</button>';
+      container.appendChild(host);
+      document.body.appendChild(container);
+      const options = { displayCheck: 'none', getShadowRoot: true };
+      expect(query(container, options)).toEqual([]);
+      host.removeAttribute('inert');
+      expect(query(container, options)).toEqual([
+        host.shadowRoot.querySelector('button'),
+      ]);
+      container.remove();
+    });
+  }
+);

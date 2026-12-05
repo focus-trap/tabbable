@@ -30,6 +30,26 @@ describe('web-components', () => {
     removeAllChildNodes(document.body);
   });
 
+  ['', 'true', 'false', 'inert', '1'].forEach((value) => {
+    it(`excludes shadow descendants of inert="${value}" hosts`, () => {
+      const container = document.createElement('div');
+      const host = document.createElement('div');
+      host.setAttribute('inert', value);
+      host.attachShadow({ mode: 'open' }).innerHTML = '<button>Inside</button>';
+      container.appendChild(host);
+      document.body.appendChild(container);
+      const options = { displayCheck: 'none', getShadowRoot: true };
+      expect(host.inert).to.eql(true);
+      expect(tabbable(container, options)).to.eql([]);
+      expect(focusable(container, options)).to.eql([]);
+      host.removeAttribute('inert');
+      expect(host.inert).to.eql(false);
+      const button = host.shadowRoot.querySelector('button');
+      expect(tabbable(container, options)).to.eql([button]);
+      expect(focusable(container, options)).to.eql([button]);
+    });
+  });
+
   describe('isFocusable/isTabbable', () => {
     it('should separate shadow/light radio button groups', () => {
       const { container } = setupFixture(fixtures.shadowDomRadio, { window });
