@@ -10,7 +10,12 @@ const candidateSelectors = [
   '[tabindex]:not(slot):not([inert]):not([inert] *)',
   'audio[controls]:not([inert]):not([inert] *)',
   'video[controls]:not([inert]):not([inert] *)',
-  '[contenteditable]:not([contenteditable="false"]):not([inert]):not([inert] *)',
+  // 🔺 CAREFUL: only the valid editable states make an element focusable on its own;
+  //  an invalid value (e.g. 'bogus', 'inherit') means the element inherits its parent's
+  //  state and isn't an editing host. Keep these in sync with `isContentEditable()`.
+  '[contenteditable=""]:not([inert]):not([inert] *)',
+  '[contenteditable="true" i]:not([inert]):not([inert] *)',
+  '[contenteditable="plaintext-only" i]:not([inert]):not([inert] *)',
   'details>summary:first-of-type:not([inert]):not([inert] *)',
   'details:not([inert]):not([inert] *)',
 ];
@@ -122,7 +127,8 @@ const isInInertFlatTree = function (node) {
 const isContentEditable = function (node) {
   // CAREFUL: JSDom does not support the `HTMLElement.isContentEditable` API so we have
   //  to use the case-insensitive attribute directly: empty, 'true', and 'plaintext-only'
-  //  are editable states; `null` (not specified) and 'false' are not.
+  //  are editable states; `null` (not specified), 'false', and any invalid value are not.
+  //  Keep these in sync with the `[contenteditable]` entries in `candidateSelectors`.
   const attValue = node?.getAttribute?.('contenteditable')?.toLowerCase();
   return (
     attValue === '' || attValue === 'true' || attValue === 'plaintext-only'
