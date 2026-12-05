@@ -1,5 +1,11 @@
 const fixtures = require('../fixtures/fixtures');
-const { tabbable, focusable, getTabIndex } = require('../../src/index.js');
+const {
+  tabbable,
+  focusable,
+  isTabbable,
+  isFocusable,
+  getTabIndex,
+} = require('../../src/index.js');
 
 const getElementIds = function (elements) {
   return elements.map((el) => el.id);
@@ -226,5 +232,123 @@ describe('unit tests', () => {
         ]);
       });
     });
+  });
+
+  describe('inert shadow hosts', () => {
+    let container;
+
+    // creates a shadow host inside `parent` with a button in its (open) shadow tree
+    const createHost = function (parent) {
+      const host = document.createElement('div');
+      host.attachShadow({ mode: 'open' }).innerHTML = '<button>inside</button>';
+      parent.appendChild(host);
+      return { host, button: host.shadowRoot.querySelector('button') };
+    };
+
+    beforeEach(() => {
+      options = { ...options, getShadowRoot: true };
+      container = document.createElement('div');
+      document.body.append(container);
+    });
+
+    afterEach(() => {
+      container.remove();
+    });
+
+    // `inert` is a boolean attribute so any value, even 'false', makes the host inert
+    describe.each(['', 'true', 'false', 'inert', '1'])(
+      'inert="%s"',
+      (value) => {
+        it('excludes the shadow tree of an inert host', () => {
+          const { host, button } = createHost(container);
+          host.setAttribute('inert', value);
+
+          expect(tabbable(container, options)).toEqual([]);
+          expect(focusable(container, options)).toEqual([]);
+          expect(isTabbable(button, options)).toBe(false);
+          expect(isFocusable(button, options)).toBe(false);
+
+          host.removeAttribute('inert');
+
+          expect(tabbable(container, options)).toEqual([button]);
+          expect(focusable(container, options)).toEqual([button]);
+          expect(isTabbable(button, options)).toBe(true);
+          expect(isFocusable(button, options)).toBe(true);
+        });
+
+        it('excludes the shadow tree of a host with an inert ancestor', () => {
+          const wrapper = document.createElement('div');
+          wrapper.setAttribute('inert', value);
+          container.appendChild(wrapper);
+          const { button } = createHost(wrapper);
+
+          expect(tabbable(container, options)).toEqual([]);
+          expect(focusable(container, options)).toEqual([]);
+          expect(isTabbable(button, options)).toBe(false);
+          expect(isFocusable(button, options)).toBe(false);
+        });
+
+        it('excludes the shadow tree of a host nested in an inert host', () => {
+          const { host: outerHost } = createHost(container);
+          const { button } = createHost(outerHost.shadowRoot);
+          outerHost.setAttribute('inert', value);
+
+          expect(tabbable(container, options)).toEqual([]);
+          expect(focusable(container, options)).toEqual([]);
+          expect(isTabbable(button, options)).toBe(false);
+          expect(isFocusable(button, options)).toBe(false);
+        });
+
+        it('excludes the shadow tree of an inert host nested in a shadow tree', () => {
+          const { host: outerHost, button: outerButton } =
+            createHost(container);
+          const { host: innerHost, button } = createHost(outerHost.shadowRoot);
+          innerHost.setAttribute('inert', value);
+
+          expect(tabbable(container, options)).toEqual([outerButton]);
+          expect(focusable(container, options)).toEqual([outerButton]);
+          expect(isTabbable(button, options)).toBe(false);
+          expect(isFocusable(button, options)).toBe(false);
+        });
+        it.each(['slot', 'slot container'])(
+          'excludes content slotted into an inert %s',
+          (target) => {
+            const host = document.createElement('div');
+            host.attachShadow({ mode: 'open' }).innerHTML =
+              '<div><slot></slot></div>';
+            host.innerHTML = '<button>slotted</button>';
+            container.appendChild(host);
+            const button = host.querySelector('button');
+            const slot = host.shadowRoot.querySelector('slot');
+            const inertElement = target === 'slot' ? slot : slot.parentElement;
+            inertElement.setAttribute('inert', value);
+
+            expect(tabbable(container, options)).toEqual([]);
+            expect(focusable(container, options)).toEqual([]);
+            expect(isTabbable(button, options)).toBe(false);
+            expect(isFocusable(button, options)).toBe(false);
+
+            inertElement.removeAttribute('inert');
+
+            expect(tabbable(container, options)).toEqual([button]);
+            expect(focusable(container, options)).toEqual([button]);
+            expect(isTabbable(button, options)).toBe(true);
+            expect(isFocusable(button, options)).toBe(true);
+          }
+        );
+
+        // NOTE: JSDom doesn't support `showModal()` so the modal case is covered by E2E tests
+        it('excludes content of a non-modal dialog inside an inert host', () => {
+          const { host } = createHost(container);
+          host.shadowRoot.innerHTML =
+            '<dialog open><button>in</button></dialog>';
+          host.setAttribute('inert', value);
+          const button = host.shadowRoot.querySelector('button');
+
+          expect(isTabbable(button, options)).toBe(false);
+          expect(isFocusable(button, options)).toBe(false);
+        });
+      }
+    );
   });
 });
