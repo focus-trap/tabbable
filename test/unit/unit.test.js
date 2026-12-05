@@ -336,6 +336,18 @@ describe('unit tests', () => {
             expect(isFocusable(button, options)).toBe(true);
           }
         );
+
+        // NOTE: JSDom doesn't support `showModal()` so the modal case is covered by E2E tests
+        it('excludes content of a non-modal dialog inside an inert host', () => {
+          const { host } = createHost(container);
+          host.shadowRoot.innerHTML =
+            '<dialog open><button>in</button></dialog>';
+          host.setAttribute('inert', value);
+          const button = host.shadowRoot.querySelector('button');
+
+          expect(isTabbable(button, options)).toBe(false);
+          expect(isFocusable(button, options)).toBe(false);
+        });
       }
     );
   });

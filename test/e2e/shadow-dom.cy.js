@@ -113,6 +113,72 @@ describe('web-components', () => {
             );
           });
         });
+
+        const runModalDialogTest = function (activeDocument) {
+          const host = activeDocument.createElement('div');
+          host.attachShadow({ mode: 'open' });
+          activeDocument.body.appendChild(host);
+          host.shadowRoot.innerHTML =
+            '<dialog><button id="active">active</button><div inert><button id="inert">inert</button></div></dialog>';
+          host.setAttribute('inert', value);
+          const dialog = host.shadowRoot.querySelector('dialog');
+          const activeButton = host.shadowRoot.querySelector('#active');
+          const inertButton = host.shadowRoot.querySelector('#inert');
+
+          dialog.showModal();
+
+          expect(isTabbable(activeButton, options), 'isTabbable').to.eql(true);
+          expect(isFocusable(activeButton, options), 'isFocusable').to.eql(
+            true
+          );
+          expect(
+            isTabbable(inertButton, options),
+            'isTabbable (inert in dialog)'
+          ).to.eql(false);
+          expect(
+            isFocusable(inertButton, options),
+            'isFocusable (inert in dialog)'
+          ).to.eql(false);
+
+          dialog.close();
+          dialog.show(); // non-modal
+
+          expect(
+            isTabbable(activeButton, options),
+            'isTabbable (non-modal)'
+          ).to.eql(false);
+          expect(
+            isFocusable(activeButton, options),
+            'isFocusable (non-modal)'
+          ).to.eql(false);
+
+          dialog.close();
+          dialog.setAttribute('inert', '');
+          dialog.showModal();
+
+          expect(
+            isTabbable(activeButton, options),
+            'isTabbable (inert dialog)'
+          ).to.eql(false);
+          expect(
+            isFocusable(activeButton, options),
+            'isFocusable (inert dialog)'
+          ).to.eql(false);
+
+          dialog.close();
+          activeDocument.body.removeChild(host);
+        };
+
+        // a modal dialog escapes the inertness of its ancestors, but not its own, nor the
+        //  inertness of elements inside it
+        it('should not exclude content of a modal dialog inside an inert host', () => {
+          // NOTE: `showModal()` requires a fully active document, which the shared `document`
+          //  set in `before()` no longer is once Cypress has isolated the first test, so this
+          //  test loads its own
+          setupTestDocument((activeDocument) => {
+            runModalDialogTest(activeDocument);
+          });
+        });
       });
     });
   });

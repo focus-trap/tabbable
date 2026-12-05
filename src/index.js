@@ -60,24 +60,51 @@ const isInert = function (node, lookUp = true) {
 };
 
 /**
+ * Determines if a node is a `<dialog>` that's currently open as a modal.
+ * @param {Node} node
+ * @returns {boolean} True if `node` is an active modal dialog; false otherwise.
+ */
+const isActiveModalDialog = function (node) {
+  if (node.tagName !== 'DIALOG' || !node.open) {
+    return false;
+  }
+
+  // CAREFUL: older browsers (e.g. Safari < 15.6, Firefox < 103) don't support the `:modal`
+  //  pseudo-class and throw on it, in which case we can't tell a modal dialog from a
+  //  non-modal one, so we assume it's non-modal (i.e. it doesn't escape inertness)
+  try {
+    return matches.call(node, ':modal');
+  } catch (err) {
+    return false;
+  }
+};
+
+/**
  * Determines if a node is inert by way of an inert ancestor in the __flat tree__ (i.e. the
  *  tree as rendered, with shadow DOM and slotted content), which includes inert shadow
  *  hosts at any level of nesting, and inert containers of the slot it's assigned to.
+ *
+ * 💬 An active modal `<dialog>` (opened with `showModal()`) escapes the inertness of its
+ *  ancestors, so they're ignored, though the dialog itself and anything inside it can
+ *  still be inert.
  * @param {Node} node
- * @returns {boolean} True if `node` or any of its flat tree ancestors is inert; false
- *  otherwise.
+ * @returns {boolean} True if `node` or any of its flat tree ancestors, up to the nearest
+ *  active modal dialog, is inert; false otherwise.
  */
 // NOTE: neither the `[inert] *` candidate selector nor `isInert()`'s `closest()` look past
 //  a shadow root or into the slot an element is assigned to, so this walks up the flat
 //  tree instead: to the assigned slot if there is one, to the host from a shadow root,
 //  and to the parent otherwise.
-// CAREFUL: `assignedSlot` is always `null` for a slot in a __closed__ shadow root, so an
+// CAREFUL: `assignedSlot` is always `null` for a slot in a CLOSED shadow root, so an
 //  element slotted into an inert container inside a closed shadow root isn't detected.
 const isInInertFlatTree = function (node) {
   let current = node;
   while (current) {
     if (isInert(current, false)) {
       return true;
+    }
+    if (isActiveModalDialog(current)) {
+      return false;
     }
 
     const next = current.assignedSlot || current.parentNode;
