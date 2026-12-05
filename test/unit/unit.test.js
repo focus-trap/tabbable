@@ -1,5 +1,11 @@
 const fixtures = require('../fixtures/fixtures');
-const { tabbable, focusable, getTabIndex } = require('../../src/index.js');
+const {
+  tabbable,
+  focusable,
+  isFocusable,
+  isTabbable,
+  getTabIndex,
+} = require('../../src/index.js');
 
 const getElementIds = function (elements) {
   return elements.map((el) => el.id);
@@ -228,3 +234,28 @@ describe('unit tests', () => {
     });
   });
 });
+
+describe.each(['bogus', 'inherit', '0'])(
+  'invalid contenteditable="%s"',
+  (value) => {
+    it('does not make a div focusable', () => {
+      const container = document.createElement('div');
+      const element = document.createElement('div');
+      element.setAttribute('contenteditable', value);
+      container.appendChild(element);
+      document.body.appendChild(container);
+      const options = { displayCheck: 'none' };
+      expect(isFocusable(element, options)).toBe(false);
+      expect(isTabbable(element, options)).toBe(false);
+      expect(focusable(container, options)).toEqual([]);
+      expect(tabbable(container, options)).toEqual([]);
+      element.tabIndex = -1;
+      expect(isFocusable(element, options)).toBe(true);
+      expect(isTabbable(element, options)).toBe(false);
+      element.tabIndex = 0;
+      expect(focusable(container, options)).toEqual([element]);
+      expect(tabbable(container, options)).toEqual([element]);
+      container.remove();
+    });
+  }
+);
