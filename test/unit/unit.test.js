@@ -227,28 +227,84 @@ describe('unit tests', () => {
       });
     });
   });
-});
 
-describe.each(['', 'true', 'false', 'inert', '1'])(
-  'shadow hosts with inert="%s"',
-  (value) => {
-    it.each([
-      ['tabbable', tabbable],
-      ['focusable', focusable],
-    ])('%s excludes the shadow subtree', (_, query) => {
-      const container = document.createElement('div');
-      const host = document.createElement('div');
-      host.setAttribute('inert', value);
-      host.attachShadow({ mode: 'open' }).innerHTML = '<button>Inside</button>';
-      container.appendChild(host);
+  describe('inert shadow DOM', () => {
+    let container;
+
+    beforeEach(() => {
+      container = document.createElement('div');
       document.body.appendChild(container);
-      const options = { displayCheck: 'none', getShadowRoot: true };
-      expect(query(container, options)).toEqual([]);
-      host.removeAttribute('inert');
-      expect(query(container, options)).toEqual([
-        host.shadowRoot.querySelector('button'),
-      ]);
+    });
+
+    afterEach(() => {
       container.remove();
     });
-  }
-);
+
+    const createShadowHost = (parent) => {
+      const host = document.createElement('div');
+      host.attachShadow({ mode: 'open' });
+      parent.appendChild(host);
+      return host;
+    };
+
+    const expectInertSubtree = (query, inertNode, shadowRoot, value) => {
+      const button = document.createElement('button');
+      shadowRoot.appendChild(button);
+      inertNode.setAttribute('inert', value);
+      const shadowOptions = { ...options, getShadowRoot: true };
+
+      expect(query(container, shadowOptions)).toEqual([]);
+      inertNode.removeAttribute('inert');
+      expect(query(container, shadowOptions)).toEqual([button]);
+    };
+
+    describe.each(['', 'true', 'false', 'inert', '1'])(
+      'inert="%s"',
+      (value) => {
+        it.each([
+          ['tabbable', tabbable],
+          ['focusable', focusable],
+        ])('%s excludes an inert host subtree', (_, query) => {
+          const host = createShadowHost(container);
+          expectInertSubtree(query, host, host.shadowRoot, value);
+        });
+
+        it.each([
+          ['tabbable', tabbable],
+          ['focusable', focusable],
+        ])('%s excludes a host subtree with an inert ancestor', (_, query) => {
+          const ancestor = document.createElement('div');
+          container.appendChild(ancestor);
+          const host = createShadowHost(ancestor);
+          expectInertSubtree(query, ancestor, host.shadowRoot, value);
+        });
+
+        it.each([
+          ['tabbable', tabbable],
+          ['focusable', focusable],
+        ])('%s excludes nested hosts under an inert outer host', (_, query) => {
+          const outerHost = createShadowHost(container);
+          const innerHost = createShadowHost(outerHost.shadowRoot);
+          expectInertSubtree(query, outerHost, innerHost.shadowRoot, value);
+        });
+
+        it.each([
+          ['tabbable', tabbable],
+          ['focusable', focusable],
+        ])('%s excludes an inert nested host subtree', (_, query) => {
+          const outerHost = createShadowHost(container);
+          const innerHost = createShadowHost(outerHost.shadowRoot);
+          expectInertSubtree(query, innerHost, innerHost.shadowRoot, value);
+        });
+
+        it.each([
+          ['tabbable', tabbable],
+          ['focusable', focusable],
+        ])('%s excludes hosts within an inert container', (_, query) => {
+          const host = createShadowHost(container);
+          expectInertSubtree(query, container, host.shadowRoot, value);
+        });
+      }
+    );
+  });
+});
