@@ -30,6 +30,159 @@ describe('web-components', () => {
     removeAllChildNodes(document.body);
   });
 
+  describe('inert shadow hosts', () => {
+    const options = { displayCheck: 'none', getShadowRoot: true };
+
+    // creates a shadow host inside `parent` with a button in its (open) shadow tree
+    const createHost = function (parent) {
+      const host = document.createElement('div');
+      host.attachShadow({ mode: 'open' }).innerHTML = '<button>inside</button>';
+      parent.appendChild(host);
+      return { host, button: host.shadowRoot.querySelector('button') };
+    };
+
+    // `inert` is a boolean attribute so any value, even 'false', makes the host inert
+    ['', 'true', 'false', 'inert', '1'].forEach((value) => {
+      describe(`inert="${value}"`, () => {
+        it('should exclude the shadow tree of an inert host', () => {
+          const container = document.createElement('div');
+          document.body.appendChild(container);
+          const { host, button } = createHost(container);
+          host.setAttribute('inert', value);
+
+          expect(host.inert, 'browser treats host as inert').to.eql(true);
+          expect(tabbable(container, options), 'tabbable').to.eql([]);
+          expect(focusable(container, options), 'focusable').to.eql([]);
+          expect(isTabbable(button, options), 'isTabbable').to.eql(false);
+          expect(isFocusable(button, options), 'isFocusable').to.eql(false);
+
+          host.removeAttribute('inert');
+
+          expect(tabbable(container, options), 'tabbable (active)').to.eql([
+            button,
+          ]);
+          expect(focusable(container, options), 'focusable (active)').to.eql([
+            button,
+          ]);
+          expect(isTabbable(button, options), 'isTabbable (active)').to.eql(
+            true
+          );
+          expect(isFocusable(button, options), 'isFocusable (active)').to.eql(
+            true
+          );
+        });
+
+        it('should exclude the shadow tree of a host nested in an inert host', () => {
+          const container = document.createElement('div');
+          document.body.appendChild(container);
+          const { host: outerHost } = createHost(container);
+          const { button } = createHost(outerHost.shadowRoot);
+          outerHost.setAttribute('inert', value);
+
+          expect(tabbable(container, options), 'tabbable').to.eql([]);
+          expect(focusable(container, options), 'focusable').to.eql([]);
+          expect(isTabbable(button, options), 'isTabbable').to.eql(false);
+          expect(isFocusable(button, options), 'isFocusable').to.eql(false);
+        });
+        ['slot', 'slot container'].forEach((target) => {
+          it(`should exclude content slotted into an inert ${target}`, () => {
+            const container = document.createElement('div');
+            document.body.appendChild(container);
+            const host = document.createElement('div');
+            host.attachShadow({ mode: 'open' }).innerHTML =
+              '<div><slot></slot></div>';
+            host.innerHTML = '<button>slotted</button>';
+            container.appendChild(host);
+            const button = host.querySelector('button');
+            const slot = host.shadowRoot.querySelector('slot');
+            const inertElement = target === 'slot' ? slot : slot.parentElement;
+            inertElement.setAttribute('inert', value);
+
+            expect(tabbable(container, options), 'tabbable').to.eql([]);
+            expect(focusable(container, options), 'focusable').to.eql([]);
+            expect(isTabbable(button, options), 'isTabbable').to.eql(false);
+            expect(isFocusable(button, options), 'isFocusable').to.eql(false);
+
+            inertElement.removeAttribute('inert');
+
+            expect(isTabbable(button, options), 'isTabbable (active)').to.eql(
+              true
+            );
+            expect(isFocusable(button, options), 'isFocusable (active)').to.eql(
+              true
+            );
+          });
+        });
+
+        const runModalDialogTest = function (activeDocument) {
+          const host = activeDocument.createElement('div');
+          host.attachShadow({ mode: 'open' });
+          activeDocument.body.appendChild(host);
+          host.shadowRoot.innerHTML =
+            '<dialog><button id="active">active</button><div inert><button id="inert">inert</button></div></dialog>';
+          host.setAttribute('inert', value);
+          const dialog = host.shadowRoot.querySelector('dialog');
+          const activeButton = host.shadowRoot.querySelector('#active');
+          const inertButton = host.shadowRoot.querySelector('#inert');
+
+          dialog.showModal();
+
+          expect(isTabbable(activeButton, options), 'isTabbable').to.eql(true);
+          expect(isFocusable(activeButton, options), 'isFocusable').to.eql(
+            true
+          );
+          expect(
+            isTabbable(inertButton, options),
+            'isTabbable (inert in dialog)'
+          ).to.eql(false);
+          expect(
+            isFocusable(inertButton, options),
+            'isFocusable (inert in dialog)'
+          ).to.eql(false);
+
+          dialog.close();
+          dialog.show(); // non-modal
+
+          expect(
+            isTabbable(activeButton, options),
+            'isTabbable (non-modal)'
+          ).to.eql(false);
+          expect(
+            isFocusable(activeButton, options),
+            'isFocusable (non-modal)'
+          ).to.eql(false);
+
+          dialog.close();
+          dialog.setAttribute('inert', '');
+          dialog.showModal();
+
+          expect(
+            isTabbable(activeButton, options),
+            'isTabbable (inert dialog)'
+          ).to.eql(false);
+          expect(
+            isFocusable(activeButton, options),
+            'isFocusable (inert dialog)'
+          ).to.eql(false);
+
+          dialog.close();
+          activeDocument.body.removeChild(host);
+        };
+
+        // a modal dialog escapes the inertness of its ancestors, but not its own, nor the
+        //  inertness of elements inside it
+        it('should not exclude content of a modal dialog inside an inert host', () => {
+          // NOTE: `showModal()` requires a fully active document, which the shared `document`
+          //  set in `before()` no longer is once Cypress has isolated the first test, so this
+          //  test loads its own
+          setupTestDocument((activeDocument) => {
+            runModalDialogTest(activeDocument);
+          });
+        });
+      });
+    });
+  });
+
   describe('isFocusable/isTabbable', () => {
     it('should separate shadow/light radio button groups', () => {
       const { container } = setupFixture(fixtures.shadowDomRadio, { window });
