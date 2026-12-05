@@ -38,11 +38,9 @@ const getRootNode =
  *  False if `node` is falsy.
  */
 const isInert = function (node, lookUp = true) {
-  // CAREFUL: JSDom does not support inert at all, so we can't use the `HTMLElement.inert`
-  //  JS API property; we have to check the attribute, which can either be empty or 'true';
-  //  if it's `null` (not specified) or 'false', it's an active element
-  const inertAtt = node?.getAttribute?.('inert');
-  const inert = inertAtt === '' || inertAtt === 'true';
+  // JSDom does not support the inert property, so check the boolean attribute.
+  // Any value, including "false", makes the element inert.
+  const inert = node?.hasAttribute?.('inert') ?? false;
 
   // NOTE: this could also be handled with `node.matches('[inert], :is([inert] *)')`
   //  if it weren't for `matches()` not being a function on shadow roots; the following
