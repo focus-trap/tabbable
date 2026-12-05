@@ -19,7 +19,7 @@ The following are considered tabbable:
 - `<audio>` and `<video>` elements with `controls` attributes
 - the first `<summary>` element directly under a `<details>` element
 - `<details>` element without a `<summary>` element
-- elements with a `contenteditable` attribute that's empty, `true`, or `plaintext-only` (case-insensitive; other values, including invalid ones like `inherit`, are ignored)
+- elements with a [`contenteditable`](https://html.spec.whatwg.org/multipage/interaction.html#attr-contenteditable) attribute that's empty, `true`, or `plaintext-only` (case-insensitive; other values, including invalid ones like `inherit`, are ignored)
 - anything with a non-negative `tabindex` attribute
 
 Any of the above will _not_ be considered tabbable, though, if any of the following are also true about it:
