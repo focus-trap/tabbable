@@ -30,6 +30,60 @@ describe('web-components', () => {
     removeAllChildNodes(document.body);
   });
 
+  describe('negative-tabindex slot scopes', () => {
+    ['assigned', 'wrapped', 'fallback'].forEach((content) => {
+      it(`should exclude ${content} content without making it unfocusable`, () => {
+        setupTestDocument((activeDocument) => {
+          const container = activeDocument.createElement('div');
+          container.innerHTML =
+            '<input id="before"><div id="host"></div><input id="after">';
+          activeDocument.body.appendChild(container);
+          const host = container.querySelector('#host');
+          const shadowRoot = host.attachShadow({ mode: 'open' });
+          shadowRoot.innerHTML = '<slot tabindex="-1"></slot>';
+          const slot = shadowRoot.querySelector('slot');
+          const inputHTML = '<input id="inside">';
+          if (content === 'fallback') {
+            slot.innerHTML = inputHTML;
+          } else {
+            host.innerHTML =
+              content === 'wrapped' ? `<div>${inputHTML}</div>` : inputHTML;
+          }
+          const inside = (
+            content === 'fallback' ? shadowRoot : host
+          ).querySelector('#inside');
+
+          [true, () => false].forEach((getShadowRoot) => {
+            const options = { getShadowRoot };
+            expect(
+              getIdsFromElementsArray(tabbable(container, options)),
+              'tabbable'
+            ).to.eql(['before', 'after']);
+            expect(
+              getIdsFromElementsArray(focusable(container, options)),
+              'focusable'
+            ).to.eql(['before', 'inside', 'after']);
+          });
+
+          inside.focus();
+          expect(
+            inside.getRootNode().activeElement,
+            'programmatic focus'
+          ).to.equal(inside);
+
+          slot.removeAttribute('tabindex');
+
+          expect(
+            getIdsFromElementsArray(
+              tabbable(container, { getShadowRoot: true })
+            ),
+            'tabbable after removing tabindex'
+          ).to.eql(['before', 'inside', 'after']);
+        });
+      });
+    });
+  });
+
   describe('inert shadow hosts', () => {
     const options = { displayCheck: 'none', getShadowRoot: true };
 
