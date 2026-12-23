@@ -353,6 +353,86 @@ describe('unit tests', () => {
   });
 });
 
+describe('negative-tabindex slot scopes', () => {
+  let container;
+
+  const createFixture = function (content = 'assigned') {
+    container = document.createElement('div');
+    container.innerHTML =
+      '<input id="before"><div id="host"></div><input id="after">';
+    document.body.append(container);
+    const host = container.querySelector('#host');
+    const shadowRoot = host.attachShadow({ mode: 'open' });
+    shadowRoot.innerHTML = '<slot></slot>';
+    const slot = shadowRoot.querySelector('slot');
+    const inputHTML = '<input id="inside">';
+    if (content === 'fallback') {
+      slot.innerHTML = inputHTML;
+    } else {
+      host.innerHTML =
+        content === 'wrapped' ? `<div>${inputHTML}</div>` : inputHTML;
+    }
+    return {
+      slot,
+      inside: (content === 'fallback' ? shadowRoot : host).querySelector(
+        '#inside'
+      ),
+    };
+  };
+
+  afterEach(() => {
+    container.remove();
+  });
+
+  describe.each([
+    ['boolean', true],
+    ['callback', () => false],
+  ])('getShadowRoot: %s', (name, getShadowRoot) => {
+    const options = { displayCheck: 'none', getShadowRoot };
+
+    it.each(['assigned', 'wrapped', 'fallback'])(
+      'excludes %s content without making it unfocusable',
+      (content) => {
+        const { slot } = createFixture(content);
+
+        for (const tabIndex of ['-1', '-2']) {
+          slot.setAttribute('tabindex', tabIndex);
+
+          expect(getElementIds(tabbable(container, options))).toEqual([
+            'before',
+            'after',
+          ]);
+          expect(getElementIds(focusable(container, options))).toEqual([
+            'before',
+            'inside',
+            'after',
+          ]);
+        }
+
+        slot.removeAttribute('tabindex');
+
+        expect(getElementIds(tabbable(container, options))).toEqual([
+          'before',
+          'inside',
+          'after',
+        ]);
+      }
+    );
+
+    it.each([null, '0', '2', '', 'invalid'])(
+      'includes assigned content when tabindex is %s',
+      (tabIndex) => {
+        const { slot, inside } = createFixture();
+        if (tabIndex !== null) {
+          slot.setAttribute('tabindex', tabIndex);
+        }
+
+        expect(tabbable(container, options)).toContain(inside);
+      }
+    );
+  });
+});
+
 describe('contenteditable values', () => {
   const options = { displayCheck: 'none' };
 

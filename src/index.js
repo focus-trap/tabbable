@@ -165,9 +165,9 @@ const getCandidates = function (el, includeContainer, filter) {
  */
 
 /**
- * @callback ShadowRootFilter
- * @param {Element} shadowHostNode the element which contains shadow content
- * @returns {boolean} true if a shadow root could potentially contain valid candidates.
+ * @callback ScopeFilter
+ * @param {Element} scopeParent the shadow host or slot which contains scoped content
+ * @returns {boolean} true if the scope could potentially contain valid candidates.
  */
 
 /**
@@ -183,7 +183,7 @@ const getCandidates = function (el, includeContainer, filter) {
  *  or a boolean stating if it has an undisclosed shadow root
  * @property {(node: Element) => boolean} filter filter candidates
  * @property {boolean} flatten if true then result will flatten any CandidateScope into the returned list
- * @property {ShadowRootFilter} shadowRootFilter filter shadow roots;
+ * @property {ScopeFilter} scopeFilter filter shadow root and slot scopes
  */
 
 /**
@@ -208,6 +208,10 @@ const getCandidatesIteratively = function (
     }
 
     if (element.tagName === 'SLOT') {
+      if (options.scopeFilter && !options.scopeFilter(element)) {
+        continue;
+      }
+
       // add shadow dom slot scope (slot itself cannot be focusable)
       const assigned = element.assignedElements();
       const content = assigned.length ? assigned : element.children;
@@ -243,7 +247,7 @@ const getCandidatesIteratively = function (
       //  vetted as non-inert
       const validShadowRoot =
         !isInert(shadowRoot, false) &&
-        (!options.shadowRootFilter || options.shadowRootFilter(element));
+        (!options.scopeFilter || options.scopeFilter(element));
 
       if (shadowRoot && validShadowRoot) {
         // add shadow dom scope IIF a shadow root node was given; otherwise, an undisclosed
@@ -600,13 +604,13 @@ const isNodeMatchingSelectorTabbable = function (options, node) {
   return true;
 };
 
-const isShadowRootTabbable = function (shadowHostNode) {
-  const tabIndex = parseInt(shadowHostNode.getAttribute('tabindex'), 10);
+const isScopeTabbable = function (scopeParent) {
+  const tabIndex = parseInt(scopeParent.getAttribute('tabindex'), 10);
   if (isNaN(tabIndex) || tabIndex >= 0) {
     return true;
   }
-  // If a custom element has an explicit negative tabindex,
-  // browsers will not allow tab targeting said element's children.
+  // An explicitly negative tabindex on a shadow host or slot excludes its
+  // content from sequential focus navigation, but not programmatic focus.
   return false;
 };
 
@@ -660,7 +664,7 @@ const tabbable = function (container, options) {
         filter: isNodeMatchingSelectorTabbable.bind(null, options),
         flatten: false,
         getShadowRoot: options.getShadowRoot,
-        shadowRootFilter: isShadowRootTabbable,
+        scopeFilter: isScopeTabbable,
       }
     );
   } else {
