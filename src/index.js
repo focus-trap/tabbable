@@ -358,9 +358,28 @@ const isDetailsWithSummary = function (node) {
   return r;
 };
 
-const getCheckedRadio = function (nodes, form) {
+const isRadio = function (node) {
+  return isInput(node) && node.type === 'radio';
+};
+
+const getFormElements = function (form) {
+  // NOTE: `form.elements` is a control instead of the collection if the form has a control named
+  //  "elements", so we use the getter from the prototype. We get it in here, not on load, because
+  //  `HTMLFormElement` isn't defined during SSR.
+  return Object.getOwnPropertyDescriptor(
+    HTMLFormElement.prototype,
+    'elements'
+  ).get.call(form);
+};
+
+const getCheckedRadio = function (nodes, name, form) {
   for (let i = 0; i < nodes.length; i++) {
-    if (nodes[i].checked && nodes[i].form === form) {
+    if (
+      nodes[i].checked &&
+      isRadio(nodes[i]) &&
+      nodes[i].name === name &&
+      nodes[i].form === form
+    ) {
       return nodes[i];
     }
   }
@@ -370,39 +389,11 @@ const isTabbableRadio = function (node) {
   if (!node.name) {
     return true;
   }
-  const radioScope = node.form || getRootNode(node);
-  const queryRadios = function (name) {
-    return radioScope.querySelectorAll(
-      'input[type="radio"][name="' + name + '"]'
-    );
-  };
-
-  let radioSet;
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.CSS !== 'undefined' &&
-    typeof window.CSS.escape === 'function'
-  ) {
-    radioSet = queryRadios(window.CSS.escape(node.name));
-  } else {
-    try {
-      radioSet = queryRadios(node.name);
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error(
-        'Looks like you have a radio button with a name attribute containing invalid CSS selector characters and need the CSS.escape polyfill: %s',
-        err.message
-      );
-      return false;
-    }
-  }
-
-  const checked = getCheckedRadio(radioSet, node.form);
+  const nodes = node.form
+    ? getFormElements(node.form)
+    : getRootNode(node).querySelectorAll('input[type="radio"]');
+  const checked = getCheckedRadio(nodes, node.name, node.form);
   return !checked || checked === node;
-};
-
-const isRadio = function (node) {
-  return isInput(node) && node.type === 'radio';
 };
 
 const isNonTabbableRadio = function (node) {

@@ -66,7 +66,7 @@ High-level architecture
 - Sorting (tab order)
   - sortByOrder groups positive tabindex elements first (ascending tabindex and source order), then zero-tabindex/default-focus elements in source order. getSortOrderTabIndex normalizes sort behavior for scoped elements (custom elements/slots with implicit -1 tabindex unless explicitly set).
 - Semantics and special cases
-  - Radio groups: only the checked radio in a group is tabbable; otherwise behavior follows browser norms. CSS.escape is used when available (fallback includes error handling for invalid names).
+  - Radio groups: only the checked radio in a group is tabbable; otherwise behavior follows browser norms.
   - details/summary: summary gets the focus when present; children of closed details are hidden.
   - Disabled fieldsets: descendants are excluded except elements in the first legend of the top-most disabled fieldset.
   - inert support: attribute-based checks are used (JSDom lacks full inert and some selector support); ancestry is inspected to exclude inert descendants.

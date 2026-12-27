@@ -421,3 +421,67 @@ describe('contenteditable values', () => {
     container.remove();
   });
 });
+
+describe('radio groups', () => {
+  const options = { displayCheck: 'none' };
+  let container;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.append(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+  });
+
+  // NOTE: in JSDom, `form.elements` is always the collection so the case of a control named
+  //  "elements" is covered by E2E tests
+  it.each([
+    [
+      'the checked radio is outside of the form element',
+      `<form id="form1"><input type="radio" name="group" id="a" /></form>
+      <input type="radio" name="group" form="form1" id="b" checked />`,
+      ['b'],
+    ],
+    [
+      'the checked radio is in the form element and the unchecked one is outside of it',
+      `<form id="form1"><input type="radio" name="group" id="a" checked /></form>
+      <input type="radio" name="group" form="form1" id="b" />`,
+      ['a'],
+    ],
+    [
+      'there is no form and the name has special characters',
+      `<input type="radio" name="&quot;group&quot;[1]\\" id="a" />
+      <input type="radio" name="&quot;group&quot;[1]\\" id="b" checked />`,
+      ['b'],
+    ],
+    [
+      'the radios have different form owners',
+      `<form id="form1"></form>
+      <form id="form2"></form>
+      <input type="radio" name="group" form="form1" id="a" checked />
+      <input type="radio" name="group" form="form2" id="b" checked />
+      <input type="radio" name="group" form="form2" id="c" />
+      <input type="radio" name="group" id="d" />`,
+      ['a', 'b', 'd'],
+    ],
+    [
+      'only a checkbox and a radio of another group are checked',
+      `<form>
+        <input type="checkbox" name="group" id="a" checked />
+        <input type="radio" name="other" id="b" checked />
+        <input type="radio" name="group" id="c" />
+        <input type="radio" name="group" id="d" />
+      </form>`,
+      ['a', 'b', 'c', 'd'],
+    ],
+  ])('identifies tabbable elements when %s', (_, html, expectedIds) => {
+    container.innerHTML = html;
+
+    expectElementsInOrder(
+      getElementIds(tabbable(container, options)),
+      expectedIds
+    );
+  });
+});
