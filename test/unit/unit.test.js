@@ -467,6 +467,24 @@ describe('radio groups', () => {
       ['a', 'b', 'd'],
     ],
     [
+      'a radio is in a form element and belongs to another form',
+      `<form id="form1"><input type="radio" name="group" form="form2" id="a" /></form>
+      <form id="form2"><input type="radio" name="group" id="b" checked /></form>`,
+      ['b'],
+    ],
+    [
+      'the names only differ in case',
+      `<input type="radio" name="group" id="a" />
+      <input type="radio" name="Group" id="b" checked />`,
+      ['a', 'b'],
+    ],
+    [
+      'the radios have no name',
+      `<input type="radio" id="a" checked />
+      <input type="radio" id="b" />`,
+      ['a', 'b'],
+    ],
+    [
       'only a checkbox and a radio of another group are checked',
       `<form>
         <input type="checkbox" name="group" id="a" checked />
@@ -483,5 +501,21 @@ describe('radio groups', () => {
       getElementIds(tabbable(container, options)),
       expectedIds
     );
+  });
+
+  it('identifies tabbable elements when another radio gets checked later', () => {
+    container.innerHTML = `<form>
+        <input type="radio" name="group" id="a" checked />
+        <input type="radio" name="group" id="b" />
+      </form>
+      <input type="radio" name="group" id="c" checked />
+      <input type="radio" name="group" id="d" />`;
+    container.querySelector('#b').checked = true;
+    container.querySelector('#d').checked = true;
+
+    expectElementsInOrder(getElementIds(tabbable(container, options)), [
+      'b',
+      'd',
+    ]);
   });
 });
