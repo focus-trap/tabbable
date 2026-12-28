@@ -494,6 +494,24 @@ describe('radio groups', () => {
       </form>`,
       ['a', 'b', 'c', 'd'],
     ],
+    [
+      'the id of a text input is the name of the group',
+      `<form>
+        <input type="text" id="group" />
+        <input type="radio" name="group" id="a" checked />
+        <input type="radio" name="group" id="b" />
+      </form>`,
+      ['group', 'a'],
+    ],
+    [
+      'the id of a checked radio in another group is the name of the group',
+      `<form>
+        <input type="radio" name="other" id="group" checked />
+        <input type="radio" name="group" id="a" />
+        <input type="radio" name="group" id="b" />
+      </form>`,
+      ['group', 'a', 'b'],
+    ],
   ])('identifies tabbable elements when %s', (_, html, expectedIds) => {
     container.innerHTML = html;
 

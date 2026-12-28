@@ -394,6 +394,8 @@ describe('tabbable', () => {
         <input type="radio" name="group" form="form1" id="b" />`,
         ['a'],
       ],
+      // NOTE: this case needs a browser because `form.elements` is always the collection in JSDom,
+      //  even if the form has a control named "elements"
       [
         'the form has a control named "elements"',
         `<form id="form1">

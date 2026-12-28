@@ -389,9 +389,15 @@ const isTabbableRadio = function (node) {
   if (!node.name) {
     return true;
   }
-  const nodes = node.form
-    ? getFormElements(node.form)
-    : getRootNode(node).querySelectorAll('input[type="radio"]');
+  let nodes;
+  if (node.form) {
+    // NOTE: `namedItem()` returns `null`, a single element, or a `RadioNodeList`, and it also
+    //  matches on `id`, so `getCheckedRadio()` still has to check the type and name
+    const found = getFormElements(node.form).namedItem(node.name);
+    nodes = !found ? [] : found.tagName ? [found] : found;
+  } else {
+    nodes = getRootNode(node).querySelectorAll('input[type="radio"]');
+  }
   const checked = getCheckedRadio(nodes, node.name, node.form);
   return !checked || checked === node;
 };
