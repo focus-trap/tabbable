@@ -82,6 +82,30 @@ describe('unit tests', () => {
       expect(ids).not.toContain('hidden-summary-link');
     });
 
+    it('does not treat a detached link as a shadow root', () => {
+      const link = document.createElement('a');
+      link.href = 'https://example.com';
+      expect(isTabbable(link, { ...options, getShadowRoot: true })).toBe(true);
+    });
+
+    it('checks closed details outside a summary link’s shadow root', () => {
+      const outer = document.createElement('details');
+      const host = document.createElement('div');
+      outer.append(host);
+      document.body.append(outer);
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML =
+        '<details><summary><a href="#help">Help</a></summary></details>';
+      const link = root.querySelector('a');
+      const opts = { ...options, getShadowRoot: true };
+
+      expect(tabbable(outer, opts)).not.toContain(link);
+      expect(focusable(outer, opts)).not.toContain(link);
+      outer.open = true;
+      expect(tabbable(outer, opts)).toContain(link);
+      expect(focusable(outer, opts)).toContain(link);
+    });
+
     describe('inert example', () => {
       let container;
 

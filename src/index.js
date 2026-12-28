@@ -449,8 +449,14 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
 
   // A closed <details> still displays its first <summary> and its descendants.
   // A nested summary may itself be hidden by an outer <details>.
-  if (node.closest('details:not([open]) > :not(summary:first-of-type)')) {
-    return true;
+  // closest() stops at a shadow root, so continue at its host when traversing shadows.
+  let current = node;
+  while (current) {
+    if (current.closest('details:not([open]) > :not(summary:first-of-type)')) {
+      return true;
+    }
+    const root = getShadowRoot && getRootNode(current);
+    current = root?.nodeType === 11 ? root.host : null;
   }
 
   if (
