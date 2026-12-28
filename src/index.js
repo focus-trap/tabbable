@@ -447,9 +447,9 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
     return true;
   }
 
-  const isDirectSummary = matches.call(node, 'details>summary:first-of-type');
-  const nodeUnderDetails = isDirectSummary ? node.parentElement : node;
-  if (matches.call(nodeUnderDetails, 'details:not([open]) *')) {
+  // A closed <details> still displays its first <summary> and its descendants.
+  // A nested summary may itself be hidden by an outer <details>.
+  if (node.closest('details:not([open]) > :not(summary:first-of-type)')) {
     return true;
   }
 

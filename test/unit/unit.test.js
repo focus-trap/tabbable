@@ -72,6 +72,16 @@ describe('unit tests', () => {
       });
     });
 
+    it('includes links in a visible summary but not in a hidden one', () => {
+      const container = document.createElement('div');
+      container.innerHTML = fixtures.details;
+      document.body.append(container);
+
+      const ids = getElementIds(tabbable(container, options));
+      expect(ids).toContain('summary-link');
+      expect(ids).not.toContain('hidden-summary-link');
+    });
+
     describe('inert example', () => {
       let container;
 
