@@ -377,6 +377,7 @@ describe('focusable', () => {
     it('correctly identifies focusable elements in the "details" example', () => {
       const expectedFocusableIds = [
         'details-a-summary',
+        'summary-link',
         'details-b-summary',
         'visible-input',
         'details-c',

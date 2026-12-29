@@ -419,6 +419,7 @@ describe('tabbable', () => {
     it('correctly identifies tabbable elements in the "details" example', () => {
       const expectedTabbableIds = [
         'details-a-summary',
+        'summary-link',
         'details-b-summary',
         'visible-input',
         'details-c',

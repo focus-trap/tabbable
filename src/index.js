@@ -447,10 +447,21 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
     return true;
   }
 
-  const isDirectSummary = matches.call(node, 'details>summary:first-of-type');
-  const nodeUnderDetails = isDirectSummary ? node.parentElement : node;
-  if (matches.call(nodeUnderDetails, 'details:not([open]) *')) {
-    return true;
+  // A closed <details> only displays its first <summary> and its descendants.
+  // Walk the flat tree even without getShadowRoot: the <details> may surround
+  // the node's assigned slot or a shadow host further up the tree.
+  // As in isInInertFlatTree(), assignedSlot can't expose a slot in a closed root.
+  let current = node;
+  while (current) {
+    const next = current.assignedSlot || current.parentNode;
+    if (
+      next?.localName === 'details' &&
+      !next.open &&
+      !matches.call(current, 'summary:first-of-type')
+    ) {
+      return true;
+    }
+    current = next?.nodeType === 11 && next.host ? next.host : next;
   }
 
   if (

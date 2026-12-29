@@ -72,6 +72,64 @@ describe('unit tests', () => {
       });
     });
 
+    it('includes links in a visible summary but not in a hidden one', () => {
+      const container = document.createElement('div');
+      container.innerHTML = fixtures.details;
+      document.body.append(container);
+
+      const ids = getElementIds(tabbable(container, options));
+      expect(ids).toContain('summary-link');
+      expect(ids).not.toContain('hidden-summary-link');
+    });
+
+    it('hides links outside the summary in closed XHTML details', () => {
+      const doc = new DOMParser().parseFromString(
+        '<details xmlns="http://www.w3.org/1999/xhtml"><summary>Title</summary><a href="#help">Help</a></details>',
+        'application/xhtml+xml'
+      );
+      const details = doc.documentElement;
+      const link = details.querySelector('a');
+
+      expect(tabbable(details, options)).not.toContain(link);
+      expect(focusable(details, options)).not.toContain(link);
+      expect(isTabbable(link, options)).toBe(false);
+      expect(isFocusable(link, options)).toBe(false);
+      details.open = true;
+      expect(tabbable(details, options)).toContain(link);
+      expect(focusable(details, options)).toContain(link);
+      expect(isTabbable(link, options)).toBe(true);
+      expect(isFocusable(link, options)).toBe(true);
+    });
+
+    it('does not treat a detached link as a shadow root', () => {
+      const link = document.createElement('a');
+      link.href = 'https://example.com';
+      expect(isTabbable(link, { ...options, getShadowRoot: true })).toBe(true);
+    });
+
+    it('checks closed details outside a summary link’s shadow root', () => {
+      const outer = document.createElement('details');
+      const host = document.createElement('div');
+      outer.append(host);
+      document.body.append(outer);
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML =
+        '<details><summary><a href="#help">Help</a></summary></details>';
+      const link = root.querySelector('a');
+      const opts = { ...options, getShadowRoot: true };
+
+      expect(tabbable(outer, opts)).not.toContain(link);
+      expect(focusable(outer, opts)).not.toContain(link);
+      // Checking a node directly doesn't require enabling shadow DOM traversal.
+      expect(isTabbable(link, options)).toBe(false);
+      expect(isFocusable(link, options)).toBe(false);
+      outer.open = true;
+      expect(tabbable(outer, opts)).toContain(link);
+      expect(focusable(outer, opts)).toContain(link);
+      expect(isTabbable(link, options)).toBe(true);
+      expect(isFocusable(link, options)).toBe(true);
+    });
+
     describe('inert example', () => {
       let container;
 
