@@ -82,6 +82,25 @@ describe('unit tests', () => {
       expect(ids).not.toContain('hidden-summary-link');
     });
 
+    it('hides links outside the summary in closed XHTML details', () => {
+      const doc = new DOMParser().parseFromString(
+        '<details xmlns="http://www.w3.org/1999/xhtml"><summary>Title</summary><a href="#help">Help</a></details>',
+        'application/xhtml+xml'
+      );
+      const details = doc.documentElement;
+      const link = details.querySelector('a');
+
+      expect(tabbable(details, options)).not.toContain(link);
+      expect(focusable(details, options)).not.toContain(link);
+      expect(isTabbable(link, options)).toBe(false);
+      expect(isFocusable(link, options)).toBe(false);
+      details.open = true;
+      expect(tabbable(details, options)).toContain(link);
+      expect(focusable(details, options)).toContain(link);
+      expect(isTabbable(link, options)).toBe(true);
+      expect(isFocusable(link, options)).toBe(true);
+    });
+
     it('does not treat a detached link as a shadow root', () => {
       const link = document.createElement('a');
       link.href = 'https://example.com';

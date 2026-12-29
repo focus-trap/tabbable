@@ -455,7 +455,7 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
   while (current) {
     const next = current.assignedSlot || current.parentNode;
     if (
-      next?.tagName === 'DETAILS' &&
+      next?.localName === 'details' &&
       !next.open &&
       !matches.call(current, 'summary:first-of-type')
     ) {
