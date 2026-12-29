@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents working in this repository. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and [README.md](README.md) for the full API and option semantics.
+Guidance for coding agents working in this repository. See [README.md](README.md) for the full API and option semantics.
 
 ## Project overview
 
@@ -14,6 +14,22 @@ tabbable is a small, dependency-free browser library that finds the tabbable and
 | `test/e2e/` | Cypress tests (real browsers) |
 | `test/fixtures/` | HTML fixtures shared by the unit tests, E2E tests, and debug page |
 | `dist/` | Build output, ignored by Git |
+
+## Preparing a change
+
+> 🔺 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [pull request template](.github/pull_request_template.md) before you start. They're the source of truth for what a change needs.
+
+1. **While making the change,** work through every item in the template's checklist that applies to it.
+2. **Before opening the pull request,** confirm that each of those items is met. In the description, say which aren't and why.
+3. **In the pull request,** use the template and leave its checklist in place.
+
+What the checklist doesn't tell you:
+
+- **Browser compatibility:** CI only tests Chrome and Firefox, so check Safari support for any web API or CSS selector you add in its published compatibility data. See [Code conventions](#code-conventions) for fallbacks.
+- **Test coverage:** add or update both unit and E2E tests where jsdom can run the behavior, and E2E tests alone where it can't. See [Testing](#testing).
+- **Typings and README:** nothing checks these against the source. See [Code conventions](#code-conventions).
+- **SSR:** `test/unit/ssr.test.js` checks that the module loads without a DOM.
+- **Changeset:** see [Changesets and releases](#changesets-and-releases) for a non-interactive way to add one. If your change doesn't need one, ignore the bot's comment about it.
 
 ## Commands
 
@@ -57,7 +73,7 @@ Behavior that's easy to get wrong:
 
 ## Testing
 
-- **Put behavior that depends on layout, visibility, or native focus rules in Cypress.** jsdom has no layout, so `displayCheck: 'none'` is the only mode that works there, so unit tests should pass it. jsdom also lacks `HTMLElement.inert`, `isContentEditable`, and `checkVisibility()`, which is why the source reads some attributes directly.
+- **Put behavior that depends on layout, visibility, or native focus rules in Cypress.** jsdom has no layout, so `displayCheck: 'none'` is the only mode that works there, and unit tests should pass it. jsdom also lacks `HTMLElement.inert`, `isContentEditable`, and `checkVisibility()`, which is why the source reads some attributes directly.
 - **Tests import `src/index.js`**, not `dist/`, so no build is needed first.
 - **Register new fixtures** in `test/fixtures/fixtures.js`, using the same literal `fs.readFileSync(path.join(__dirname, ...), 'utf8')` form as the others; the debug page's bundler inlines those calls. E2E tests load fixtures with `getFixtures()` from `test/e2e/e2e.helpers.js`.
 - **Render shadow DOM fixtures** with `setupFixture()` from the same helpers, since `innerHTML` doesn't create declarative shadow roots.
@@ -66,7 +82,7 @@ Behavior that's easy to get wrong:
 ## Code conventions
 
 - **Browser support is [deliberately broad](README.md#browser-support).** Babel compiles syntax down to ES5 but adds no polyfills. Feature-detect newer DOM APIs and CSS selectors, and provide a fallback, as the code does for `checkVisibility()` and `:modal`.
-- **The module must load without a DOM** for server-side rendering. Guard any browser global used at load time, as `NoElement` does. `test/unit/ssr.test.js` covers this.
+- **The module must load without a DOM** for server-side rendering. Guard any browser global used at load time, as `NoElement` does.
 - **Keep the module free of side effects.** `package.json` declares `sideEffects: false`, and top-level calls are marked `/* #__PURE__ */` for tree-shaking.
 - **For API changes,** update the JSDoc, `index.d.ts`, and the README together. `npm run test:types` only checks that `index.d.ts` is valid, not that it matches the source. For changes to which elements match, update the lists at the top of the README.
 - **Don't start comments with `DEBUG`, `FIXME`, or `HACK`;** lint rejects them.
@@ -84,7 +100,6 @@ Behavior that's easy to get wrong:
   ```
 
 - Never bump the version or edit `CHANGELOG.md` by hand, and don't run `npm run release`. On `master`, the [release workflow](.github/workflows/release.yml) maintains a "Version Packages" pull request from the pending changesets, and publishes to npm once it's merged.
-- Fill in the [pull request template](.github/pull_request_template.md) and leave its checklist in place.
 
 ## Gotchas
 
