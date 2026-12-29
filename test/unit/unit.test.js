@@ -595,3 +595,32 @@ describe('radio groups', () => {
     ]);
   });
 });
+
+describe('nested disabled fieldsets', () => {
+  const options = { displayCheck: 'none' };
+
+  it('applies the first-legend exception of every disabled fieldset ancestor', () => {
+    const container = document.createElement('div');
+    container.innerHTML = `
+      <fieldset disabled>
+        <legend>
+          <fieldset disabled>
+            <legend><button id="in-both-legends">in both legends</button></legend>
+            <button id="outside-inner-legend">outside inner legend</button>
+          </fieldset>
+        </legend>
+        <fieldset disabled>
+          <legend><button id="outside-outer-legend">outside outer legend</button></legend>
+        </fieldset>
+      </fieldset>`;
+    document.body.appendChild(container);
+
+    const inBoth = container.querySelector('#in-both-legends');
+    expect(isFocusable(inBoth, options)).toBe(true);
+    expect(isTabbable(inBoth, options)).toBe(true);
+    expect(focusable(container, options)).toEqual([inBoth]);
+    expect(tabbable(container, options)).toEqual([inBoth]);
+
+    container.remove();
+  });
+});
