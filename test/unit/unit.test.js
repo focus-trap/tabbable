@@ -101,9 +101,14 @@ describe('unit tests', () => {
 
       expect(tabbable(outer, opts)).not.toContain(link);
       expect(focusable(outer, opts)).not.toContain(link);
+      // Checking a node directly doesn't require enabling shadow DOM traversal.
+      expect(isTabbable(link, options)).toBe(false);
+      expect(isFocusable(link, options)).toBe(false);
       outer.open = true;
       expect(tabbable(outer, opts)).toContain(link);
       expect(focusable(outer, opts)).toContain(link);
+      expect(isTabbable(link, options)).toBe(true);
+      expect(isFocusable(link, options)).toBe(true);
     });
 
     describe('inert example', () => {

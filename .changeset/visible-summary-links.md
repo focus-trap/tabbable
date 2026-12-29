@@ -2,4 +2,4 @@
 'tabbable': patch
 ---
 
-Include focusable elements inside the visible summary of a closed details element.
+Include focusable elements in the visible summary of a closed `<details>`, while excluding content hidden by an outer disclosure across slots and shadow roots.

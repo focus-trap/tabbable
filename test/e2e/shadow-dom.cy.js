@@ -351,6 +351,28 @@ describe('web-components', () => {
   });
 
   describe('tabbable/focusable', () => {
+    it('excludes a summary and its link slotted into closed details', () => {
+      const host = document.createElement('div');
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML =
+        '<details><summary>Card</summary><slot></slot></details>';
+      host.innerHTML =
+        '<details><summary>Inner <a href="#help">Help</a></summary></details>';
+      document.body.appendChild(host);
+
+      const outer = root.querySelector('details');
+      const visible = root.querySelector('summary');
+      const inner = host.querySelector('summary');
+      const link = host.querySelector('a');
+      const options = { displayCheck: 'none', getShadowRoot: true };
+
+      expect(tabbable(host, options)).to.eql([visible]);
+      expect(focusable(host, options)).to.eql([visible]);
+      outer.open = true;
+      expect(tabbable(host, options)).to.eql([visible, inner, link]);
+      expect(focusable(host, options)).to.eql([visible, inner, link]);
+    });
+
     describe('common', () => {
       it('should not find elements inside shadow dom that browsers will skip due to -1 tabindex on host', () => {
         const expected = [];
