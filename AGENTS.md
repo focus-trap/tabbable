@@ -39,7 +39,7 @@ After changing `src/index.js`, `index.d.ts`, or the build, verify that focus-tra
 ```sh
 TABBABLE="$PWD"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/tabbable-check.XXXXXX")"
-npm pack --pack-destination "$WORK"
+npm pack --pack-destination "$WORK" # builds dist/ first, via the `prepare` script
 git clone --depth 1 https://github.com/focus-trap/focus-trap.git "$WORK/focus-trap"
 cd "$WORK/focus-trap"
 npm ci
