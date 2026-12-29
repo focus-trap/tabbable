@@ -208,6 +208,16 @@
         "bug",
         "code"
       ]
+    },
+    {
+      "login": "chaeho95",
+      "name": "Chaeho Choe",
+      "avatar_url": "https://avatars.githubusercontent.com/u/60441855?v=4",
+      "profile": "https://www.chaeho95.com",
+      "contributions": [
+        "bug",
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
