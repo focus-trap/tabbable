@@ -632,6 +632,9 @@ const sortByOrder = function (candidates) {
     const isScope = !!item.scopeParent;
     const element = isScope ? item.scopeParent : item;
     const candidateTabindex = getSortOrderTabIndex(element, isScope);
+    if (isScope && candidateTabindex < 0) {
+      return;
+    }
     const elements = isScope ? sortByOrder(item.candidates) : element;
     if (candidateTabindex === 0) {
       isScope

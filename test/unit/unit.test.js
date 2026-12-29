@@ -130,6 +130,33 @@ describe('unit tests', () => {
       expect(isFocusable(link, options)).toBe(true);
     });
 
+    it('excludes slotted elements from a slot with a negative tabindex', () => {
+      const container = document.createElement('div');
+      const before = document.createElement('input');
+      before.id = 'before';
+      const host = document.createElement('div');
+      const after = document.createElement('input');
+      after.id = 'after';
+      container.append(before, host, after);
+      host.attachShadow({ mode: 'open' }).innerHTML =
+        '<slot tabindex="-1"></slot>';
+      const inside = document.createElement('input');
+      inside.id = 'inside';
+      host.appendChild(inside);
+      document.body.append(container);
+
+      const shadowOptions = { ...options, getShadowRoot: true };
+      expect(getElementIds(tabbable(container, shadowOptions))).toEqual([
+        'before',
+        'after',
+      ]);
+      expect(getElementIds(focusable(container, shadowOptions))).toEqual([
+        'before',
+        'inside',
+        'after',
+      ]);
+    });
+
     describe('inert example', () => {
       let container;
 
