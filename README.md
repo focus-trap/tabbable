@@ -62,8 +62,6 @@ Tabbable is not officially tested on any mobile browsers or devices.
 npm install tabbable
 ```
 
-> 💬 Some very old browsers may need a [polyfill](https://www.npmjs.com/package/css.escape) for the [CSS.escape](https://developer.mozilla.org/en-US/docs/Web/API/CSS/escape) API for tabbable to work properly with radio buttons that have `name` attributes containing special characters.
-
 ## API
 
 ### tabbable

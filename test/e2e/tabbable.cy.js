@@ -381,39 +381,46 @@ describe('tabbable', () => {
       );
     });
 
-    it('correctly identifies tabbable elements in the "radio" example without the `CSS.escape` functionality', () => {
-      const actualEscape = CSS.escape;
-      CSS.escape = undefined;
-      cy.spy(console, 'error');
+    [
+      [
+        'the checked radio is outside of the form element',
+        `<form id="form1"><input type="radio" name="group" id="a" /></form>
+        <input type="radio" name="group" form="form1" id="b" checked />`,
+        ['b'],
+      ],
+      [
+        'the checked radio is in the form element and the unchecked one is outside of it',
+        `<form id="form1"><input type="radio" name="group" id="a" checked /></form>
+        <input type="radio" name="group" form="form1" id="b" />`,
+        ['a'],
+      ],
+      // NOTE: this case needs a browser because `form.elements` is always the collection in JSDom,
+      //  even if the form has a control named "elements"
+      [
+        'the form has a control named "elements"',
+        `<form id="form1">
+          <input type="hidden" name="elements" />
+          <input type="radio" name="group" id="a" />
+        </form>
+        <input type="radio" name="group" form="form1" id="b" checked />`,
+        ['b'],
+      ],
+      [
+        'there is no form and the name has special characters',
+        `<input type="radio" name="&quot;group&quot;[1]\\" id="a" />
+        <input type="radio" name="&quot;group&quot;[1]\\" id="b" checked />`,
+        ['b'],
+      ],
+    ].forEach(([condition, html, expectedTabbableIds]) => {
+      it(`only identifies the checked radio when ${condition}`, () => {
+        const container = document.createElement('div');
+        container.innerHTML = html;
+        document.body.append(container);
 
-      const expectedTabbableIds = [
-        'form1-radioA',
-        'form2-radioA',
-        'form2-radioB',
-        'form3-radioA',
-        'form3-radioB',
-        'noform-radioA',
-        'noform-groupB-radioA',
-        'noform-groupB-radioB',
-      ];
-
-      const container = document.createElement('div');
-      container.innerHTML = fixtures.radio;
-      document.body.append(container);
-
-      const tabbableElements = tabbable(container);
-
-      try {
-        expect(getIdsFromElementsArray(tabbableElements)).to.eql(
+        expect(getIdsFromElementsArray(tabbable(container))).to.eql(
           expectedTabbableIds
         );
-        // eslint-disable-next-line no-console
-        expect(console.error).to.have.callCount(2);
-      } finally {
-        if (actualEscape) {
-          CSS.escape = actualEscape;
-        }
-      }
+      });
     });
 
     it('correctly identifies tabbable elements in the "details" example', () => {

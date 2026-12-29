@@ -479,3 +479,119 @@ describe('contenteditable values', () => {
     container.remove();
   });
 });
+
+describe('radio groups', () => {
+  const options = { displayCheck: 'none' };
+  let container;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.append(container);
+  });
+
+  afterEach(() => {
+    container.remove();
+  });
+
+  // NOTE: in JSDom, `form.elements` is always the collection so the case of a control named
+  //  "elements" is covered by E2E tests
+  it.each([
+    [
+      'the checked radio is outside of the form element',
+      `<form id="form1"><input type="radio" name="group" id="a" /></form>
+      <input type="radio" name="group" form="form1" id="b" checked />`,
+      ['b'],
+    ],
+    [
+      'the checked radio is in the form element and the unchecked one is outside of it',
+      `<form id="form1"><input type="radio" name="group" id="a" checked /></form>
+      <input type="radio" name="group" form="form1" id="b" />`,
+      ['a'],
+    ],
+    [
+      'there is no form and the name has special characters',
+      `<input type="radio" name="&quot;group&quot;[1]\\" id="a" />
+      <input type="radio" name="&quot;group&quot;[1]\\" id="b" checked />`,
+      ['b'],
+    ],
+    [
+      'the radios have different form owners',
+      `<form id="form1"></form>
+      <form id="form2"></form>
+      <input type="radio" name="group" form="form1" id="a" checked />
+      <input type="radio" name="group" form="form2" id="b" checked />
+      <input type="radio" name="group" form="form2" id="c" />
+      <input type="radio" name="group" id="d" />`,
+      ['a', 'b', 'd'],
+    ],
+    [
+      'a radio is in a form element and belongs to another form',
+      `<form id="form1"><input type="radio" name="group" form="form2" id="a" /></form>
+      <form id="form2"><input type="radio" name="group" id="b" checked /></form>`,
+      ['b'],
+    ],
+    [
+      'the names only differ in case',
+      `<input type="radio" name="group" id="a" />
+      <input type="radio" name="Group" id="b" checked />`,
+      ['a', 'b'],
+    ],
+    [
+      'the radios have no name',
+      `<input type="radio" id="a" checked />
+      <input type="radio" id="b" />`,
+      ['a', 'b'],
+    ],
+    [
+      'only a checkbox and a radio of another group are checked',
+      `<form>
+        <input type="checkbox" name="group" id="a" checked />
+        <input type="radio" name="other" id="b" checked />
+        <input type="radio" name="group" id="c" />
+        <input type="radio" name="group" id="d" />
+      </form>`,
+      ['a', 'b', 'c', 'd'],
+    ],
+    [
+      'the id of a text input is the name of the group',
+      `<form>
+        <input type="text" id="group" />
+        <input type="radio" name="group" id="a" checked />
+        <input type="radio" name="group" id="b" />
+      </form>`,
+      ['group', 'a'],
+    ],
+    [
+      'the id of a checked radio in another group is the name of the group',
+      `<form>
+        <input type="radio" name="other" id="group" checked />
+        <input type="radio" name="group" id="a" />
+        <input type="radio" name="group" id="b" />
+      </form>`,
+      ['group', 'a', 'b'],
+    ],
+  ])('identifies tabbable elements when %s', (_, html, expectedIds) => {
+    container.innerHTML = html;
+
+    expectElementsInOrder(
+      getElementIds(tabbable(container, options)),
+      expectedIds
+    );
+  });
+
+  it('identifies tabbable elements when another radio gets checked later', () => {
+    container.innerHTML = `<form>
+        <input type="radio" name="group" id="a" checked />
+        <input type="radio" name="group" id="b" />
+      </form>
+      <input type="radio" name="group" id="c" checked />
+      <input type="radio" name="group" id="d" />`;
+    container.querySelector('#b').checked = true;
+    container.querySelector('#d').checked = true;
+
+    expectElementsInOrder(getElementIds(tabbable(container, options)), [
+      'b',
+      'd',
+    ]);
+  });
+});
