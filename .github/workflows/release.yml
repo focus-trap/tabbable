@@ -32,7 +32,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: latest
+          # NOTE: '*' is the latest stable version; 'latest' can be a prerelease
+          node-version: '*'
           check-latest: true
           registry-url: 'https://registry.npmjs.org' # required for NPM Trusted Publishing
 
