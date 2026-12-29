@@ -9,7 +9,7 @@ tabbable is a small, dependency-free browser library that finds the tabbable and
 | Path | Purpose |
 | --- | --- |
 | `src/index.js` | The entire implementation: plain JavaScript with JSDoc types |
-| `index.d.ts` | Public type declarations, maintained by hand |
+| `index.d.ts` | Public type declarations |
 | `test/unit/` | Jest tests (jsdom, plus one Node-only SSR test) |
 | `test/e2e/` | Cypress tests (real browsers) |
 | `test/fixtures/` | HTML fixtures shared by the unit tests, E2E tests, and debug page |
@@ -23,11 +23,12 @@ tabbable is a small, dependency-free browser library that finds the tabbable and
 2. **Before opening the pull request,** confirm that each of those items is met. In the description, say which aren't and why.
 3. **In the pull request,** use the template and leave its checklist in place.
 
+> 🔺 **Always keep the typings and README in sync with the code.** The source is JavaScript only, and `index.d.ts` is maintained separately by hand. If a change affects the typings, update `index.d.ts` in the same pull request. If it affects an API the README describes, or which elements match, update the README too, including the lists at its top. No check catches a mismatch: `npm run test:types` only confirms that `index.d.ts` is valid.
+
 What the checklist doesn't tell you:
 
 - **Browser compatibility:** CI only tests Chrome and Firefox, so check Safari support for any web API or CSS selector you add in its published compatibility data. See [Code conventions](#code-conventions) for fallbacks.
 - **Test coverage:** add or update both unit and E2E tests where jsdom can run the behavior, and E2E tests alone where it can't. See [Testing](#testing).
-- **Typings and README:** nothing checks these against the source. See [Code conventions](#code-conventions).
 - **SSR:** `test/unit/ssr.test.js` checks that the module loads without a DOM.
 - **Changeset:** see [Changesets and releases](#changesets-and-releases) for a non-interactive way to add one. If your change doesn't need one, ignore the bot's comment about it.
 
@@ -84,7 +85,6 @@ Behavior that's easy to get wrong:
 - **Browser support is [deliberately broad](README.md#browser-support).** Babel compiles syntax down to ES5 but adds no polyfills. Feature-detect newer DOM APIs and CSS selectors, and provide a fallback, as the code does for `checkVisibility()` and `:modal`.
 - **The module must load without a DOM** for server-side rendering. Guard any browser global used at load time, as `NoElement` does.
 - **Keep the module free of side effects.** `package.json` declares `sideEffects: false`, and top-level calls are marked `/* #__PURE__ */` for tree-shaking.
-- **For API changes,** update the JSDoc, `index.d.ts`, and the README together. `npm run test:types` only checks that `index.d.ts` is valid, not that it matches the source. For changes to which elements match, update the lists at the top of the README.
 - **Don't start comments with `DEBUG`, `FIXME`, or `HACK`;** lint rejects them.
 
 ## Changesets and releases
