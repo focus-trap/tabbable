@@ -49,11 +49,11 @@ Before finishing a source change, run `npm test` and `npm run build`. CI runs th
 
 Behavior that's easy to get wrong:
 
-- **Undisclosed shadows:** when a `getShadowRoot()` function returns `true`, the node has a closed shadow root that can't be inspected. The host's light DOM children are searched instead, and in the `full` modes, their visibility falls back to a non-zero-area check.
+- **Undisclosed shadows:** when a `getShadowRoot()` function returns `true`, the node has a closed shadow root that can't be inspected. The host's light DOM children are searched instead, and in the `full` and `legacy-full` modes (and `full-native` without `checkVisibility()`), their visibility falls back to a non-zero-area check.
 - **`displayCheck`:** see the [README](README.md#displaycheck-option) for each mode. Even `none` still excludes `visibility: hidden` / `collapse` and the hidden content of a closed `<details>`. Detached nodes are hidden in `full` mode but visible in `legacy-full`.
 - **Inertness:** `tabbable()` and `focusable()` check it while going down from the container. `isTabbable()` and `isFocusable()` walk up the flat tree with `isInInertFlatTree()`, which crosses slots and shadow hosts and stops at an open modal `<dialog>`.
 - **`contenteditable`:** keep the entries in `candidateSelectors` in sync with `isContentEditable()`.
-- **`<iframe>`:** only `isFocusable()` accepts it. `focusable()` doesn't return iframes.
+- **`<iframe>`:** without a `tabindex`, only `isFocusable()` accepts it; `focusable()` doesn't return it.
 
 ## Testing
 
