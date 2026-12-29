@@ -33,7 +33,7 @@
     "test:unit": "jest",
     "test:e2e": "ELECTRON_ENABLE_LOGGING=1 cypress run",
     "test:e2e:dev": "cypress open",
-    "test:coverage": "BABEL_ENV=test npm run test:e2e --env coverage=true",
+    "test:coverage": "BABEL_ENV=test npm run test:e2e -- --env coverage=true",
     "prepare": "npm run build",
     "prepublishOnly": "npm run test && npm run build",
     "release": "npm run build && changeset publish"

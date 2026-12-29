@@ -31,7 +31,7 @@ There's no pinned Node version; CI uses the latest for everything but E2E. `npm 
 | E2E tests | `npm run test:e2e` |
 | One E2E spec | `npm run test:e2e -- --spec test/e2e/isTabbable.cy.js` |
 | E2E in a given browser | `npm run test:e2e -- --browser chrome` (or `firefox`) |
-| E2E with coverage | `BABEL_ENV=test npm run test:e2e -- --env coverage=true` |
+| E2E with coverage | `npm run test:coverage` |
 | Formatting check, lint, types, unit, and E2E | `npm test` |
 | Build all bundles | `npm run build` |
 
@@ -88,6 +88,5 @@ Behavior that's easy to get wrong:
 
 ## Gotchas
 
-- `npm run test:coverage` runs the E2E tests but doesn't collect coverage, because npm consumes its `--env` flag. Use the command in [Commands](#commands).
 - `npm run format` doesn't cover Markdown, and `README.md` doesn't match the Prettier config, so don't reformat it as part of another change.
 - The contributors table and badge in `README.md` are generated from `.all-contributorsrc`; don't edit them by hand.
