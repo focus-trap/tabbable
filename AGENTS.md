@@ -4,7 +4,7 @@ Guidance for coding agents working in this repository. See [README.md](README.md
 
 ## Project overview
 
-tabbable is a small, dependency-free browser library that finds the tabbable and focusable elements in a DOM container. Its [goals](README.md#goals) are accuracy, no dependencies, small size, and speed, so don't add runtime dependencies. [focus-trap](https://github.com/focus-trap/focus-trap) depends on it, so a change in results here changes behavior there.
+tabbable is a small, dependency-free browser library that finds the tabbable and focusable elements in a DOM container. Its [goals](README.md#goals) are accuracy, no dependencies, small size, and speed, so don't add runtime dependencies. [focus-trap](https://github.com/focus-trap/focus-trap) depends on it, so a change in results here changes behavior there; see [Checking focus-trap](#checking-focus-trap).
 
 | Path | Purpose |
 | --- | --- |
@@ -31,6 +31,36 @@ What the checklist doesn't tell you:
 - **Test coverage:** add or update both unit and E2E tests where jsdom can run the behavior, and E2E tests alone where it can't. See [Testing](#testing).
 - **SSR:** `test/unit/ssr.test.js` checks that the module loads without a DOM.
 - **Changeset:** see [Changesets and releases](#changesets-and-releases) for a non-interactive way to add one. If your change doesn't need one, ignore the bot's comment about it.
+
+### Checking focus-trap
+
+After changing `src/index.js`, `index.d.ts`, or the build, verify that focus-trap still works before opening the pull request. From the root of your tabbable checkout, with dependencies installed, run this in one shell session:
+
+```sh
+TABBABLE="$PWD"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/tabbable-check.XXXXXX")"
+npm pack --pack-destination "$WORK"
+git clone --depth 1 https://github.com/focus-trap/focus-trap.git "$WORK/focus-trap"
+cd "$WORK/focus-trap"
+npm ci
+npm install --no-save "$WORK"/tabbable-*.tgz
+
+npm ls tabbable
+diff -r "$TABBABLE/dist" node_modules/tabbable/dist && echo "Same build"
+
+npm run test:types
+npm run test:unit
+npm run test:e2e:chrome
+
+grep -o '"[^"]*tabbable/dist[^"]*"' docs/demo-bundle-cypress.js.map
+```
+
+- Confirm that focus-trap used your build: `npm ls` must list a single tabbable, `diff` must lead to "Same build", and the last command must print only `"../node_modules/tabbable/dist/index.esm.js"`, the copy bundled into the E2E demos. The version number proves nothing, since it only changes at release.
+- E2E needs Chrome, and serves focus-trap's demos on port 9966, as `npm start` does in both repos. Make sure the port is free first, and don't stop a server you didn't start.
+- E2E doesn't cover the demos marked "TEST MANUALLY" in focus-trap's `docs/js/index.js`, which include shadow DOM, negative `tabindex`, and `inert`. If your change could affect them, run `npm start` there and check them in a real browser.
+- Give the results in the pull request description. If you couldn't run any of this, say so and why.
+- If something breaks, compare with a clone that has the published tabbable. If the break is intentional or needs a change in focus-trap, raise it with the user before opening the pull request.
+- Don't commit anything in the clone, and delete `$WORK` when done.
 
 ## Commands
 
