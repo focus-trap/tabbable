@@ -17,7 +17,7 @@ tabbable is a small, dependency-free browser library that finds the tabbable and
 
 ## Commands
 
-There's no pinned Node version; CI uses the latest for everything but E2E. `npm ci` also runs a build, through the `prepare` script.
+There's no pinned Node version. CI and releases use the latest stable version, except for E2E, which uses the one in its [container image](.github/workflows/ci.yml). `npm ci` also runs a build, through the `prepare` script.
 
 | Task | Command |
 | --- | --- |
