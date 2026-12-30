@@ -1,5 +1,12 @@
 # Changelog
 
+## 6.5.4
+
+### Patch Changes
+
+- 03b4fb5: Exclude an unchecked radio from tabbable results when the checked radio of its group is outside the `<form>` element and joined to it by the `form` attribute. Radio names with special characters no longer need the `CSS.escape` polyfill.
+- 2e40508: Include focusable elements in the visible summary of a closed `<details>`, while excluding content hidden by an outer disclosure across slots and shadow roots.
+
 ## 6.5.3
 
 ### Patch Changes
