@@ -545,28 +545,29 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
 };
 
 // form fields (nested) inside a disabled fieldset are not focusable/tabbable
-//  unless they are in the _first_ <legend> element of the top-most disabled
-//  fieldset
+//  unless they are in the _first_ <legend> element child of _every_ disabled
+//  fieldset ancestor (e.g. a disabled fieldset nested in the first <legend>
+//  of another disabled fieldset still exempts its own first <legend>)
 const isDisabledFromFieldset = function (node) {
   if (/^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(node.tagName)) {
     let parentNode = node.parentElement;
-    // check if `node` is contained in a disabled <fieldset>
+    // check every disabled <fieldset> ancestor: any one of them disables
+    //  `node` unless `node` is in that fieldset's first <legend> child
     while (parentNode) {
       if (parentNode.tagName === 'FIELDSET' && parentNode.disabled) {
         // look for the first <legend> among the children of the disabled <fieldset>
+        let firstLegend = null;
         for (let i = 0; i < parentNode.children.length; i++) {
           const child = parentNode.children.item(i);
-          // when the first <legend> (in document order) is found
           if (child.tagName === 'LEGEND') {
-            // if its parent <fieldset> is not nested in another disabled <fieldset>,
-            // return whether `node` is a descendant of its first <legend>
-            return matches.call(parentNode, 'fieldset[disabled] *')
-              ? true
-              : !child.contains(node);
+            firstLegend = child;
+            break;
           }
         }
-        // the disabled <fieldset> containing `node` has no <legend>
-        return true;
+        if (!firstLegend || !firstLegend.contains(node)) {
+          return true;
+        }
+        // exempt from this fieldset; an outer disabled fieldset may still apply
       }
       parentNode = parentNode.parentElement;
     }
