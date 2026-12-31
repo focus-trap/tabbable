@@ -461,6 +461,38 @@ describe('tabbable', () => {
       });
     });
 
+    it('checks inert slots for map links independently of their image', () => {
+      const container = document.createElement('div');
+      container.innerHTML = fixtures.area;
+      const image = container.querySelector('img');
+      const map = container.querySelector('map');
+      const link = container.querySelector('#area-href');
+      map.replaceChildren(link);
+      link.style.display = 'none';
+      const host = document.createElement('div');
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML = '<div><slot></slot></div>';
+      host.append(map);
+      container.append(host);
+      document.body.append(container);
+      const check = (expected) => {
+        expect(tabbable(container).includes(link)).to.eql(expected);
+        expect(focusable(container).includes(link)).to.eql(expected);
+        expect(isTabbable(link)).to.eql(expected);
+        expect(isFocusable(link)).to.eql(expected);
+      };
+      return image.decode().then(() => {
+        if (link.getClientRects().length) {
+          return;
+        }
+        check(true);
+        root.firstElementChild.setAttribute('inert', '');
+        check(false);
+        root.firstElementChild.removeAttribute('inert');
+        check(true);
+      });
+    });
+
     [false, true].forEach((shadow) => {
       it(`checks the focused modal for image maps (shadow: ${shadow})`, () => {
         const container = document.createElement('div');

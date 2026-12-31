@@ -16,7 +16,7 @@ The following are considered tabbable:
 - `<textarea>` elements
 - `<a>` elements with an `href` attribute
 - `<area>` elements with an `href` attribute (inside a `<map>` referenced by a rendered image)
-    - Some browsers expose no box for the link itself. In that case the full display checks use the first image with a matching `usemap` in the same document, once loaded. The link must be a direct child of a named map, with a non-negative tab index and a visible, non-inert image. For links inside an editable region, set an explicit `tabindex="0"`. The image and map must be in the document. Open shadow roots are checked for blocking modal dialogs, including slots. Closed roots are inaccessible. If several modal dialogs are open and focus has been cleared, the fallback requires both nodes to be inside all of them.
+    - Some browsers expose no box for the link itself. In that case the full display checks use the first image with a matching `usemap` in the same document, once loaded. The link must be a direct child of a named map, with a non-negative tab index and a visible image. Both the link and image must be non-inert, including their assigned slots. Some browsers still focus an inert map link via the image. For links inside an editable region, set an explicit `tabindex="0"`. The image and map must be in the document. Open shadow roots are checked for blocking modal dialogs, including slots. Closed roots are inaccessible. If several modal dialogs are open and focus has been cleared, the fallback requires both nodes to be inside all of them.
 - `<audio>` and `<video>` elements with `controls` attributes
 - the first `<summary>` element directly under a `<details>` element
 - `<details>` element without a `<summary>` element

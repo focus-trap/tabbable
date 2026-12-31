@@ -519,7 +519,9 @@ const isHidden = function (node, options) {
     const image = getAreaImage(node, options);
     // Keep the normal checks for unrelated areas and unloaded images.
     if (image) {
+      // The map and image can be assigned to different slots.
       return (
+        isInInertFlatTree(node) ||
         isInInertFlatTree(image) ||
         getComputedStyle(image).interactivity === 'inert' ||
         isHidden(image, { displayCheck: 'full-native', getShadowRoot })
