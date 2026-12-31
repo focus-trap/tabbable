@@ -119,20 +119,79 @@ const isInInertFlatTree = function (node) {
   return false;
 };
 
-/**
- * Determines if a node's content is editable.
- * @param {Element} [node]
- * @returns True if it's content-editable; false if it's not or `node` is falsy.
- */
-const isContentEditable = function (node) {
-  // CAREFUL: JSDom does not support the `HTMLElement.isContentEditable` API so we have
-  //  to use the case-insensitive attribute directly: empty, 'true', and 'plaintext-only'
-  //  are editable states; `null` (not specified), 'false', and any invalid value are not.
-  //  Keep these in sync with the `[contenteditable]` entries in `candidateSelectors`.
-  const attValue = node?.getAttribute?.('contenteditable')?.toLowerCase();
-  return (
-    attValue === '' || attValue === 'true' || attValue === 'plaintext-only'
+// Named form controls can mask parentElement and getAttribute.
+const parentElementDescriptor =
+  typeof Node === 'function' &&
+  /* #__PURE__ */ Object.getOwnPropertyDescriptor(
+    Node.prototype,
+    'parentElement'
   );
+const getParentElement = function (node) {
+  return parentElementDescriptor?.get
+    ? parentElementDescriptor.get.call(node)
+    : node.parentElement;
+};
+const getAttribute = function (node, name) {
+  return NoElement
+    ? node.getAttribute?.(name)
+    : Element.prototype.getAttribute.call(node, name);
+};
+
+// getTabIndex() also works on documents without a global window.
+const getStyle = function (node) {
+  return node.ownerDocument?.defaultView?.getComputedStyle(node);
+};
+
+/**
+ * Only explicit, valid values make a candidate editable. When checking the
+ * parent, resolve missing and invalid values through its ancestors instead.
+ * @param {Element|null} node
+ * @param {boolean} [inherit]
+ * @returns {boolean}
+ */
+const isContentEditable = function (node, inherit = false) {
+  while (node) {
+    if (inherit && node.isConnected) {
+      const editable = node.isContentEditable;
+      // Blink reports true even inside a read-only region.
+      if (
+        editable === false ||
+        getStyle(node)?.webkitUserModify === 'read-only'
+      ) {
+        return false;
+      }
+      if (editable === true) {
+        return true;
+      }
+    }
+
+    // JSDom lacks isContentEditable and WebKit can return false for detached
+    // nodes. Ignore SVG ancestors. Keep the states in sync with candidateSelectors.
+    if (!inherit || node.namespaceURI === 'http://www.w3.org/1999/xhtml') {
+      const value = getAttribute(node, 'contenteditable')?.toLowerCase();
+      if (value === '' || value === 'true' || value === 'plaintext-only') {
+        return true;
+      }
+      if (!inherit || value === 'false') {
+        return false;
+      }
+    }
+    node = getParentElement(node);
+  }
+  return false;
+};
+
+const isNestedEditable = function (node) {
+  // Keep the existing behavior for elements with their own focus rules.
+  if (
+    /^(audio|video|details|dialog)$/.test(node.localName) ||
+    !isContentEditable(getParentElement(node), true)
+  ) {
+    return false;
+  }
+  // Preserve potential scroll containers. Rounded client and scroll dimensions
+  // can be equal even when a browser gives the scroller its own tab stop.
+  return !/\b(auto|scroll|overlay)\b/.test(getStyle(node)?.overflow);
 };
 
 /**
@@ -283,7 +342,7 @@ const getCandidatesIteratively = function (
  * @returns {boolean} True if so; false if not.
  */
 const hasTabIndex = function (node) {
-  return !isNaN(parseInt(node.getAttribute('tabindex'), 10));
+  return !isNaN(parseInt(getAttribute(node, 'tabindex'), 10));
 };
 
 /**
@@ -303,12 +362,12 @@ const getTabIndex = function (node) {
     // yet they are still part of the regular tab order; in FF, they get a default
     // `tabIndex` of 0; since Chrome still puts those elements in the regular tab
     // order, consider their tab index to be 0.
-    // Also browsers do not return `tabIndex` correctly for contentEditable nodes;
-    // so if they don't have a tabindex attribute specifically set, assume it's 0.
+    // Editing adds a tab stop only if this element starts a new editor.
     if (
       (/^(AUDIO|VIDEO|DETAILS)$/.test(node.tagName) ||
         isContentEditable(node)) &&
-      !hasTabIndex(node)
+      !hasTabIndex(node) &&
+      !isNestedEditable(node)
     ) {
       return 0;
     }
@@ -577,7 +636,7 @@ const isDisabledFromFieldset = function (node) {
   return false;
 };
 
-const isNodeMatchingSelectorFocusable = function (options, node) {
+const passesFocusChecks = function (options, node) {
   if (
     node.disabled ||
     isHiddenInput(node) ||
@@ -591,11 +650,25 @@ const isNodeMatchingSelectorFocusable = function (options, node) {
   return true;
 };
 
+const isNodeMatchingSelectorFocusable = function (options, node) {
+  // A negative tabindex attribute still allows programmatic focus. The
+  // tabbable path already checks for nested editors in getTabIndex().
+  if (
+    node.tabIndex < 0 &&
+    isContentEditable(node) &&
+    !hasTabIndex(node) &&
+    isNestedEditable(node)
+  ) {
+    return false;
+  }
+  return passesFocusChecks(options, node);
+};
+
 const isNodeMatchingSelectorTabbable = function (options, node) {
   if (
     isNonTabbableRadio(node) ||
     getTabIndex(node) < 0 ||
-    !isNodeMatchingSelectorFocusable(options, node)
+    !passesFocusChecks(options, node)
   ) {
     return false;
   }

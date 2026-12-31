@@ -464,6 +464,41 @@ describe('contenteditable values', () => {
     }
   );
 
+  it('does not add a nested editable element to the tab order by default', () => {
+    const container = document.createElement('div');
+    container.innerHTML =
+      '<div contenteditable><div contenteditable="inherit"><span contenteditable="TRUE">Text</span></div></div>';
+    const host = container.firstElementChild;
+    const child = container.querySelector('span');
+
+    expect(tabbable(container, options)).toEqual([host]);
+    expect(focusable(container, options)).toEqual([host]);
+    expect(isTabbable(child, options)).toBe(false);
+    expect(isFocusable(child, options)).toBe(false);
+    expect(getTabIndex(child)).toBe(-1);
+
+    child.tabIndex = -1;
+    expect(isFocusable(child, options)).toBe(true);
+    expect(isTabbable(child, options)).toBe(false);
+    child.tabIndex = 0;
+    expect(tabbable(container, options)).toEqual([host, child]);
+
+    child.removeAttribute('tabindex');
+    child.parentElement.setAttribute('contenteditable', 'FALSE');
+    expect(focusable(container, options)).toEqual([host, child]);
+    expect(tabbable(container, options)).toEqual([host, child]);
+  });
+
+  it('does not inherit editable attributes from SVG ancestors', () => {
+    const container = document.createElement('div');
+    container.innerHTML =
+      '<svg contenteditable><foreignObject><div contenteditable>Text</div></foreignObject></svg>';
+    const editor = container.querySelector('div');
+    expect(getTabIndex(editor)).toBe(0);
+    expect(isFocusable(editor, options)).toBe(true);
+    expect(isTabbable(editor, options)).toBe(true);
+  });
+
   it('does not include a descendant with an invalid value inside an editing host', () => {
     const container = document.createElement('div');
     container.innerHTML =
