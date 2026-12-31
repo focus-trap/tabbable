@@ -29,6 +29,47 @@ const matches = NoElement
     Element.prototype.msMatchesSelector ||
     Element.prototype.webkitMatchesSelector;
 
+// Named controls can mask built-in form properties, even on a detached form.
+const propertyReader = function (prototype, name) {
+  const getter =
+    prototype && Object.getOwnPropertyDescriptor(prototype, name)?.get;
+  return getter ? (node) => getter.call(node) : (node) => node[name];
+};
+const nodePrototype = typeof Node === 'function' && Node.prototype;
+const getParentNode = /* #__PURE__ */ propertyReader(
+  nodePrototype,
+  'parentNode'
+);
+const getAssignedSlot = /* #__PURE__ */ propertyReader(
+  !NoElement && Element.prototype,
+  'assignedSlot'
+);
+const getParentElement = /* #__PURE__ */ propertyReader(
+  nodePrototype,
+  'parentElement'
+);
+const getOwnerDocument = /* #__PURE__ */ propertyReader(
+  nodePrototype,
+  'ownerDocument'
+);
+const isConnected = /* #__PURE__ */ propertyReader(
+  nodePrototype,
+  'isConnected'
+);
+const getNamespaceURI = /* #__PURE__ */ propertyReader(
+  !NoElement && Element.prototype,
+  'namespaceURI'
+);
+const getAttribute = function (node, name) {
+  return NoElement
+    ? node.getAttribute?.(name)
+    : Element.prototype.getAttribute.call(node, name);
+};
+
+const getFlatParent = function (node) {
+  return (node.nodeType === 1 && getAssignedSlot(node)) || getParentNode(node);
+};
+
 const getRootNode =
   !NoElement && Element.prototype.getRootNode
     ? (element) => element?.getRootNode?.()
@@ -59,7 +100,7 @@ const isInert = function (node, lookUp = true) {
       // lookup upward, in case it is not defined.
       (typeof node.closest === 'function'
         ? node.closest('[inert]')
-        : isInert(node.parentNode)));
+        : isInert(getParentNode(node))));
 
   return result;
 };
@@ -112,34 +153,16 @@ const isInInertFlatTree = function (node) {
       return false;
     }
 
-    const next = current.assignedSlot || current.parentNode;
+    const next = getFlatParent(current);
     // a shadow root (document fragment node type) can't be inert, but its host can be
     current = next?.nodeType === 11 && next.host ? next.host : next;
   }
   return false;
 };
 
-// Named form controls can mask parentElement and getAttribute.
-const parentElementDescriptor =
-  typeof Node === 'function' &&
-  /* #__PURE__ */ Object.getOwnPropertyDescriptor(
-    Node.prototype,
-    'parentElement'
-  );
-const getParentElement = function (node) {
-  return parentElementDescriptor?.get
-    ? parentElementDescriptor.get.call(node)
-    : node.parentElement;
-};
-const getAttribute = function (node, name) {
-  return NoElement
-    ? node.getAttribute?.(name)
-    : Element.prototype.getAttribute.call(node, name);
-};
-
 // getTabIndex() also works on documents without a global window.
 const getStyle = function (node) {
-  return node.ownerDocument?.defaultView?.getComputedStyle(node);
+  return getOwnerDocument(node)?.defaultView?.getComputedStyle(node);
 };
 
 /**
@@ -151,7 +174,7 @@ const getStyle = function (node) {
  */
 const isContentEditable = function (node, inherit = false) {
   while (node) {
-    if (inherit && node.isConnected) {
+    if (inherit && isConnected(node)) {
       const editable = node.isContentEditable;
       // Blink reports true even inside a read-only region.
       if (
@@ -167,7 +190,7 @@ const isContentEditable = function (node, inherit = false) {
 
     // JSDom lacks isContentEditable and WebKit can return false for detached
     // nodes. Ignore SVG ancestors. Keep the states in sync with candidateSelectors.
-    if (!inherit || node.namespaceURI === 'http://www.w3.org/1999/xhtml') {
+    if (!inherit || getNamespaceURI(node) === 'http://www.w3.org/1999/xhtml') {
       const value = getAttribute(node, 'contenteditable')?.toLowerCase();
       if (value === '' || value === 'true' || value === 'plaintext-only') {
         return true;
@@ -503,7 +526,7 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
   // As in isInInertFlatTree(), assignedSlot can't expose a slot in a closed root.
   let current = node;
   while (current) {
-    const next = current.assignedSlot || current.parentNode;
+    const next = getFlatParent(current);
     if (
       next?.localName === 'details' &&
       !next.open &&
@@ -527,7 +550,8 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
       //  'non-zero-area' fallback
       const originalNode = node;
       while (node) {
-        const parentElement = node.parentElement;
+        const parentElement = getParentElement(node);
+        const assignedSlot = getAssignedSlot(node);
         const rootNode = getRootNode(node);
         if (
           parentElement &&
@@ -537,10 +561,10 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
           // node has an undisclosed shadow which means we can only treat it as a black box, so we
           //  fall back to a non-zero-area test
           return isZeroArea(node);
-        } else if (node.assignedSlot) {
+        } else if (assignedSlot) {
           // iterate up slot
-          node = node.assignedSlot;
-        } else if (!parentElement && rootNode !== node.ownerDocument) {
+          node = assignedSlot;
+        } else if (!parentElement && rootNode !== getOwnerDocument(node)) {
           // cross shadow boundary
           node = rootNode.host;
         } else {
@@ -561,7 +585,7 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
     // NOTE: We must consider case where node is inside a shadow DOM and given directly to
     //  `isTabbable()` or `isFocusable()` -- regardless of `getShadowRoot` option setting.
 
-    if (node.isConnected) {
+    if (isConnected(node)) {
       // this works wherever the node is: if there's at least one client rect, it's
       //  somehow displayed; it also covers the CSS 'display: contents' case where the
       //  node itself is hidden in place of its contents; and there's no need to search
@@ -608,7 +632,7 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
 //  fieldset
 const isDisabledFromFieldset = function (node) {
   if (/^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(node.tagName)) {
-    let parentNode = node.parentElement;
+    let parentNode = getParentElement(node);
     // check if `node` is contained in a disabled <fieldset>
     while (parentNode) {
       if (parentNode.tagName === 'FIELDSET' && parentNode.disabled) {
@@ -627,7 +651,7 @@ const isDisabledFromFieldset = function (node) {
         // the disabled <fieldset> containing `node` has no <legend>
         return true;
       }
-      parentNode = parentNode.parentElement;
+      parentNode = getParentElement(parentNode);
     }
   }
 
@@ -676,7 +700,7 @@ const isNodeMatchingSelectorTabbable = function (options, node) {
 };
 
 const isShadowRootTabbable = function (shadowHostNode) {
-  const tabIndex = parseInt(shadowHostNode.getAttribute('tabindex'), 10);
+  const tabIndex = parseInt(getAttribute(shadowHostNode, 'tabindex'), 10);
   if (isNaN(tabIndex) || tabIndex >= 0) {
     return true;
   }

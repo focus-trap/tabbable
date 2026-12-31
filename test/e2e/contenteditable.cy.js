@@ -108,10 +108,44 @@ describe('contenteditable values', () => {
     expect(tabbable(container)).to.eql([editor]);
     expect(focusable(container)).to.eql([editor]);
 
+    expect(tabbable(container, { getShadowRoot: true })).to.eql([editor]);
+    // A masked parentElement must not send the visibility walk back into the form.
+    let visits = 0;
+    const getShadowRoot = () => {
+      if (++visits > 40) {
+        throw new Error('Repeated form traversal');
+      }
+      return false;
+    };
+    expect(tabbable(container, { getShadowRoot })).to.eql([editor]);
+    expect(focusable(container, { getShadowRoot })).to.eql([editor]);
+
     const form = container.firstElementChild;
     form.contentEditable = 'true';
     expect(tabbable(container)).to.eql([form]);
     expect(focusable(container)).to.eql([form]);
+  });
+
+  it('respects a detached editing boundary with named form controls', () => {
+    const container = document.createElement('div');
+    container.innerHTML =
+      '<div contenteditable><form contenteditable="false">' +
+      '<input type="hidden" name="namespaceURI">' +
+      '<div contenteditable>Notes</div></form></div>';
+    const host = container.firstElementChild;
+    const form = host.firstElementChild;
+    const editor = form.lastElementChild;
+
+    for (const displayCheck of ['none', 'legacy-full']) {
+      const options = { displayCheck };
+      expect(tabbable(container, options)).to.eql([host, editor]);
+      expect(focusable(container, options)).to.eql([host, editor]);
+      expect(isTabbable(editor, options)).to.eql(true);
+      expect(isFocusable(editor, options)).to.eql(true);
+    }
+
+    form.removeAttribute('contenteditable');
+    expect(tabbable(container, { displayCheck: 'none' })).to.eql([host]);
   });
 
   it('uses the parent state when a nested editor moves', () => {

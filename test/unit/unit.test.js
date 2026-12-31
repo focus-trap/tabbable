@@ -489,6 +489,23 @@ describe('contenteditable values', () => {
     expect(tabbable(container, options)).toEqual([host, child]);
   });
 
+  it('reads the namespace of an editing boundary even if a field masks it', () => {
+    const container = document.createElement('div');
+    container.innerHTML =
+      '<div contenteditable><form contenteditable="false">' +
+      '<input type="hidden" name="namespaceURI">' +
+      '<div contenteditable>Notes</div></form></div>';
+    const form = container.querySelector('form');
+    // jsdom does not expose named controls as form properties.
+    Object.defineProperty(form, 'namespaceURI', {
+      value: form.firstElementChild,
+    });
+    const editor = form.lastElementChild;
+    expect(getTabIndex(editor)).toBe(0);
+    expect(isFocusable(editor, options)).toBe(true);
+    expect(isTabbable(editor, options)).toBe(true);
+  });
+
   it('does not inherit editable attributes from SVG ancestors', () => {
     const container = document.createElement('div');
     container.innerHTML =
