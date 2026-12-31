@@ -334,17 +334,29 @@ describe('focusable', () => {
     });
 
     it('correctly identifies focusable elements in the "area" example', () => {
-      const expectedFocusableIds = ['area-href', 'area-negative-tabindex'];
-
       const container = document.createElement('div');
       container.innerHTML = fixtures.area;
       document.body.append(container);
+      const negative = container.querySelector('#area-negative-tabindex');
 
-      const focusableElements = focusable(container);
-
-      expect(getIdsFromElementsArray(focusableElements)).to.eql(
-        expectedFocusableIds
-      );
+      return container
+        .querySelector('img')
+        .decode()
+        .then(() => {
+          const expected = ['area-href'];
+          // Keep the existing result where areas have their own box. In
+          // browsers without one, a negative tabindex can also prevent focus().
+          negative.focus();
+          if (
+            negative.getClientRects().length ||
+            document.activeElement === negative
+          ) {
+            expected.push(negative.id);
+          }
+          expect(getIdsFromElementsArray(focusable(container))).to.eql(
+            expected
+          );
+        });
     });
 
     it('correctly identifies focusable elements in the "radio" example', () => {

@@ -1,4 +1,9 @@
-import { tabbable } from '../../src/index.js';
+import {
+  tabbable,
+  focusable,
+  isFocusable,
+  isTabbable,
+} from '../../src/index.js';
 import {
   setupTestDocument,
   getFixtures,
@@ -344,17 +349,202 @@ describe('tabbable', () => {
     });
 
     it('correctly identifies tabbable elements in the "area" example', () => {
-      const expectedTabbableIds = ['area-href'];
-
       const container = document.createElement('div');
       container.innerHTML = fixtures.area;
       document.body.append(container);
 
-      const tabbableElements = tabbable(container);
+      return container
+        .querySelector('img')
+        .decode()
+        .then(() => {
+          expect(getIdsFromElementsArray(tabbable(container))).to.eql([
+            'area-href',
+          ]);
+        });
+    });
 
-      expect(getIdsFromElementsArray(tabbableElements)).to.eql(
-        expectedTabbableIds
+    it('uses the associated image for an area link without a box', () => {
+      const container = document.createElement('div');
+      container.innerHTML = fixtures.area;
+      const image = container.querySelector('img');
+      const map = container.querySelector('map');
+      const link = container.querySelector('#area-href');
+      map.replaceChildren(link);
+      // Also exercise the zero-rect case in older Chromium.
+      link.style.display = 'none';
+      document.body.append(container);
+
+      const checks = [undefined, 'full', 'full-native', 'legacy-full'].map(
+        (displayCheck) => Object.freeze({ displayCheck })
       );
+      const check = (expected, modes = checks) => {
+        for (const options of modes) {
+          expect(isTabbable(link, options)).to.eql(expected);
+          expect(isFocusable(link, options)).to.eql(expected);
+          expect(tabbable(container, options)).to.eql(expected ? [link] : []);
+          expect(focusable(container, options)).to.eql(expected ? [link] : []);
+        }
+      };
+      return image.decode().then(() => {
+        link.focus();
+        expect(document.activeElement).to.eql(link);
+        check(true);
+        if (!link.getClientRects().length) {
+          check(false, [{ displayCheck: 'non-zero-area' }]);
+        }
+        image.hidden = true;
+        check(false);
+        check(true, [{ displayCheck: 'none' }]);
+        image.hidden = false;
+        image.useMap = '#other';
+        check(false);
+        map.name = 'other';
+        check(true);
+        image.remove();
+        check(false);
+      });
+    });
+
+    it('does not redirect focus to an unavailable image map link', () => {
+      const container = document.createElement('div');
+      container.innerHTML = fixtures.area;
+      const image = container.querySelector('img');
+      const map = container.querySelector('map');
+      const link = container.querySelector('#area-href');
+      map.replaceChildren(link);
+      link.style.display = 'none';
+      const input = document.createElement('input');
+      container.append(input);
+      document.body.append(container);
+      const check = (expected) => {
+        expect(tabbable(container).includes(link)).to.eql(expected);
+        expect(isFocusable(link)).to.eql(expected);
+      };
+      return image.decode().then(() => {
+        // Only exercise the fallback. Some browsers expose a box even here.
+        if (link.getClientRects().length) {
+          return;
+        }
+        check(true);
+        map.name = '#area-map';
+        image.useMap = '##area-map';
+        check(false);
+        map.name = 'a#b';
+        image.useMap = '#a#b';
+        check(true);
+        if (CSS.supports('interactivity', 'inert')) {
+          image.style.interactivity = 'inert';
+          check(false);
+          image.style.interactivity = '';
+        }
+        map.contentEditable = 'true';
+        check(false);
+        link.tabIndex = 0;
+        check(true);
+        link.removeAttribute('tabindex');
+        link.contentEditable = 'false';
+        check(false);
+        map.contentEditable = 'false';
+        check(true);
+        map.removeAttribute('contenteditable');
+        const dialog = document.createElement('dialog');
+        container.append(dialog);
+        dialog.append(map, input);
+        dialog.showModal();
+        try {
+          check(false);
+          dialog.append(image);
+          check(true);
+        } finally {
+          dialog.close();
+        }
+      });
+    });
+
+    it('checks inert slots for map links independently of their image', () => {
+      const container = document.createElement('div');
+      container.innerHTML = fixtures.area;
+      const image = container.querySelector('img');
+      const map = container.querySelector('map');
+      const link = container.querySelector('#area-href');
+      map.replaceChildren(link);
+      link.style.display = 'none';
+      const host = document.createElement('div');
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML = '<div><slot></slot></div>';
+      host.append(map);
+      container.append(host);
+      document.body.append(container);
+      const check = (expected) => {
+        expect(tabbable(container).includes(link)).to.eql(expected);
+        expect(focusable(container).includes(link)).to.eql(expected);
+        expect(isTabbable(link)).to.eql(expected);
+        expect(isFocusable(link)).to.eql(expected);
+      };
+      return image.decode().then(() => {
+        if (link.getClientRects().length) {
+          return;
+        }
+        check(true);
+        root.firstElementChild.setAttribute('inert', '');
+        check(false);
+        root.firstElementChild.removeAttribute('inert');
+        check(true);
+      });
+    });
+
+    [false, true].forEach((shadow) => {
+      it(`checks the focused modal for image maps (shadow: ${shadow})`, () => {
+        const container = document.createElement('div');
+        container.innerHTML = fixtures.area;
+        const image = container.querySelector('img');
+        const map = container.querySelector('map');
+        const link = container.querySelector('#area-href');
+        map.replaceChildren(link);
+        link.style.display = 'none';
+        const first = document.createElement('dialog');
+        const host = document.createElement('div');
+        const root = shadow ? host.attachShadow({ mode: 'open' }) : host;
+        root.innerHTML = '<dialog><button>Close</button><slot></slot></dialog>';
+        const second = root.firstElementChild;
+        container.append(first, host);
+        document.body.append(container);
+        const check = (expected) => {
+          expect(tabbable(container).includes(link)).to.eql(expected);
+          expect(focusable(container).includes(link)).to.eql(expected);
+          expect(isTabbable(link)).to.eql(expected);
+          expect(isFocusable(link)).to.eql(expected);
+          link.focus();
+          expect(document.activeElement === link).to.eql(expected);
+        };
+        return image.decode().then(() => {
+          if (link.getClientRects().length) {
+            return;
+          }
+          try {
+            second.showModal();
+            check(false);
+            second.querySelector('button').blur();
+            check(false);
+            const target = shadow ? host : second;
+            target.append(map);
+            check(false);
+            target.append(image);
+            check(true);
+            first.showModal();
+            check(false);
+            first.close();
+            check(true);
+            second.close();
+            first.showModal();
+            second.showModal();
+            check(true);
+          } finally {
+            second.close();
+            first.close();
+          }
+        });
+      });
     });
 
     it('correctly identifies tabbable elements in the "radio" example', () => {

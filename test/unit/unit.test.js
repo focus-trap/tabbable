@@ -242,6 +242,19 @@ describe('unit tests', () => {
     });
   });
 
+  it('does not require a rendered image with displayCheck none', () => {
+    const container = document.createElement('div');
+    container.innerHTML = fixtures.area;
+    container.querySelector('img').remove();
+    expectElementsInOrder(getElementIds(tabbable(container, options)), [
+      'area-href',
+    ]);
+    expectElementsInOrder(getElementIds(focusable(container, options)), [
+      'area-href',
+      'area-negative-tabindex',
+    ]);
+  });
+
   describe('getTabIndex', () => {
     it.each(['plaintext-only', 'PLAINTEXT-ONLY', 'TRUE'])(
       'recognizes contenteditable=%s without an explicit tab index',
