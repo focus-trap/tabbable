@@ -29,6 +29,50 @@ const matches = NoElement
     Element.prototype.msMatchesSelector ||
     Element.prototype.webkitMatchesSelector;
 
+// Named controls can mask built-in form properties, even on a detached form.
+const propertyReader = function (prototype, name) {
+  const getter =
+    prototype && Object.getOwnPropertyDescriptor(prototype, name)?.get;
+  return getter ? (node) => getter.call(node) : (node) => node[name];
+};
+const nodePrototype = typeof Node === 'function' && Node.prototype;
+const getNodeType = /* #__PURE__ */ propertyReader(nodePrototype, 'nodeType');
+const getParentNode = /* #__PURE__ */ propertyReader(
+  nodePrototype,
+  'parentNode'
+);
+const getAssignedSlot = /* #__PURE__ */ propertyReader(
+  !NoElement && Element.prototype,
+  'assignedSlot'
+);
+const getParentElement = /* #__PURE__ */ propertyReader(
+  nodePrototype,
+  'parentElement'
+);
+const getOwnerDocument = /* #__PURE__ */ propertyReader(
+  nodePrototype,
+  'ownerDocument'
+);
+const isConnected = /* #__PURE__ */ propertyReader(
+  nodePrototype,
+  'isConnected'
+);
+const getNamespaceURI = /* #__PURE__ */ propertyReader(
+  !NoElement && Element.prototype,
+  'namespaceURI'
+);
+const getAttribute = function (node, name) {
+  return NoElement
+    ? node.getAttribute?.(name)
+    : Element.prototype.getAttribute.call(node, name);
+};
+
+const getFlatParent = function (node) {
+  return (
+    (getNodeType(node) === 1 && getAssignedSlot(node)) || getParentNode(node)
+  );
+};
+
 const getRootNode =
   !NoElement && Element.prototype.getRootNode
     ? (element) => element?.getRootNode?.()
@@ -59,7 +103,7 @@ const isInert = function (node, lookUp = true) {
       // lookup upward, in case it is not defined.
       (typeof node.closest === 'function'
         ? node.closest('[inert]')
-        : isInert(node.parentNode)));
+        : isInert(getParentNode(node))));
 
   return result;
 };
@@ -112,27 +156,68 @@ const isInInertFlatTree = function (node) {
       return false;
     }
 
-    const next = current.assignedSlot || current.parentNode;
+    const next = getFlatParent(current);
     // a shadow root (document fragment node type) can't be inert, but its host can be
     current = next?.nodeType === 11 && next.host ? next.host : next;
   }
   return false;
 };
 
+// getTabIndex() also works on documents without a global window.
+const getStyle = function (node) {
+  return getOwnerDocument(node)?.defaultView?.getComputedStyle(node);
+};
+
 /**
- * Determines if a node's content is editable.
- * @param {Element} [node]
- * @returns True if it's content-editable; false if it's not or `node` is falsy.
+ * Only explicit, valid values make a candidate editable. When checking the
+ * parent, resolve missing and invalid values through its ancestors instead.
+ * @param {Element|null} node
+ * @param {boolean} [inherit]
+ * @returns {boolean}
  */
-const isContentEditable = function (node) {
-  // CAREFUL: JSDom does not support the `HTMLElement.isContentEditable` API so we have
-  //  to use the case-insensitive attribute directly: empty, 'true', and 'plaintext-only'
-  //  are editable states; `null` (not specified), 'false', and any invalid value are not.
-  //  Keep these in sync with the `[contenteditable]` entries in `candidateSelectors`.
-  const attValue = node?.getAttribute?.('contenteditable')?.toLowerCase();
-  return (
-    attValue === '' || attValue === 'true' || attValue === 'plaintext-only'
-  );
+const isContentEditable = function (node, inherit = false) {
+  while (node) {
+    if (inherit && isConnected(node)) {
+      const editable = node.isContentEditable;
+      // Blink reports true even inside a read-only region.
+      if (
+        editable === false ||
+        getStyle(node)?.webkitUserModify === 'read-only'
+      ) {
+        return false;
+      }
+      if (editable === true) {
+        return true;
+      }
+    }
+
+    // JSDom lacks isContentEditable and WebKit can return false for detached
+    // nodes. Ignore SVG ancestors. Keep the states in sync with candidateSelectors.
+    if (!inherit || getNamespaceURI(node) === 'http://www.w3.org/1999/xhtml') {
+      const value = getAttribute(node, 'contenteditable')?.toLowerCase();
+      if (value === '' || value === 'true' || value === 'plaintext-only') {
+        return true;
+      }
+      if (!inherit || value === 'false') {
+        return false;
+      }
+    }
+    node = getParentElement(node);
+  }
+  return false;
+};
+
+const isNestedEditable = function (node) {
+  // Keep the existing behavior for elements with their own focus rules.
+  if (
+    /^(audio|video|details|dialog)$/.test(node.localName) ||
+    !isContentEditable(getParentElement(node), true)
+  ) {
+    return false;
+  }
+  // Preserve potential scroll containers. Rounded client and scroll dimensions
+  // can be equal even when a browser gives the scroller its own tab stop.
+  return !/\b(auto|scroll|overlay)\b/.test(getStyle(node)?.overflow);
 };
 
 /**
@@ -283,7 +368,7 @@ const getCandidatesIteratively = function (
  * @returns {boolean} True if so; false if not.
  */
 const hasTabIndex = function (node) {
-  return !isNaN(parseInt(node.getAttribute('tabindex'), 10));
+  return !isNaN(parseInt(getAttribute(node, 'tabindex'), 10));
 };
 
 /**
@@ -303,12 +388,12 @@ const getTabIndex = function (node) {
     // yet they are still part of the regular tab order; in FF, they get a default
     // `tabIndex` of 0; since Chrome still puts those elements in the regular tab
     // order, consider their tab index to be 0.
-    // Also browsers do not return `tabIndex` correctly for contentEditable nodes;
-    // so if they don't have a tabindex attribute specifically set, assume it's 0.
+    // Editing adds a tab stop only if this element starts a new editor.
     if (
       (/^(AUDIO|VIDEO|DETAILS)$/.test(node.tagName) ||
         isContentEditable(node)) &&
-      !hasTabIndex(node)
+      !hasTabIndex(node) &&
+      !isNestedEditable(node)
     ) {
       return 0;
     }
@@ -444,7 +529,7 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
   // As in isInInertFlatTree(), assignedSlot can't expose a slot in a closed root.
   let current = node;
   while (current) {
-    const next = current.assignedSlot || current.parentNode;
+    const next = getFlatParent(current);
     if (
       next?.localName === 'details' &&
       !next.open &&
@@ -468,7 +553,8 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
       //  'non-zero-area' fallback
       const originalNode = node;
       while (node) {
-        const parentElement = node.parentElement;
+        const parentElement = getParentElement(node);
+        const assignedSlot = getAssignedSlot(node);
         const rootNode = getRootNode(node);
         if (
           parentElement &&
@@ -478,10 +564,10 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
           // node has an undisclosed shadow which means we can only treat it as a black box, so we
           //  fall back to a non-zero-area test
           return isZeroArea(node);
-        } else if (node.assignedSlot) {
+        } else if (assignedSlot) {
           // iterate up slot
-          node = node.assignedSlot;
-        } else if (!parentElement && rootNode !== node.ownerDocument) {
+          node = assignedSlot;
+        } else if (!parentElement && rootNode !== getOwnerDocument(node)) {
           // cross shadow boundary
           node = rootNode.host;
         } else {
@@ -502,7 +588,7 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
     // NOTE: We must consider case where node is inside a shadow DOM and given directly to
     //  `isTabbable()` or `isFocusable()` -- regardless of `getShadowRoot` option setting.
 
-    if (node.isConnected) {
+    if (isConnected(node)) {
       // this works wherever the node is: if there's at least one client rect, it's
       //  somehow displayed; it also covers the CSS 'display: contents' case where the
       //  node itself is hidden in place of its contents; and there's no need to search
@@ -549,7 +635,7 @@ const isHidden = function (node, { displayCheck, getShadowRoot }) {
 //  fieldset
 const isDisabledFromFieldset = function (node) {
   if (/^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(node.tagName)) {
-    let parentNode = node.parentElement;
+    let parentNode = getParentElement(node);
     // check if `node` is contained in a disabled <fieldset>
     while (parentNode) {
       if (parentNode.tagName === 'FIELDSET' && parentNode.disabled) {
@@ -568,7 +654,7 @@ const isDisabledFromFieldset = function (node) {
         // the disabled <fieldset> containing `node` has no <legend>
         return true;
       }
-      parentNode = parentNode.parentElement;
+      parentNode = getParentElement(parentNode);
     }
   }
 
@@ -577,7 +663,7 @@ const isDisabledFromFieldset = function (node) {
   return false;
 };
 
-const isNodeMatchingSelectorFocusable = function (options, node) {
+const passesFocusChecks = function (options, node) {
   if (
     node.disabled ||
     isHiddenInput(node) ||
@@ -591,11 +677,25 @@ const isNodeMatchingSelectorFocusable = function (options, node) {
   return true;
 };
 
+const isNodeMatchingSelectorFocusable = function (options, node) {
+  // A negative tabindex attribute still allows programmatic focus. The
+  // tabbable path already checks for nested editors in getTabIndex().
+  if (
+    node.tabIndex < 0 &&
+    isContentEditable(node) &&
+    !hasTabIndex(node) &&
+    isNestedEditable(node)
+  ) {
+    return false;
+  }
+  return passesFocusChecks(options, node);
+};
+
 const isNodeMatchingSelectorTabbable = function (options, node) {
   if (
     isNonTabbableRadio(node) ||
     getTabIndex(node) < 0 ||
-    !isNodeMatchingSelectorFocusable(options, node)
+    !passesFocusChecks(options, node)
   ) {
     return false;
   }
@@ -603,7 +703,7 @@ const isNodeMatchingSelectorTabbable = function (options, node) {
 };
 
 const isShadowRootTabbable = function (shadowHostNode) {
-  const tabIndex = parseInt(shadowHostNode.getAttribute('tabindex'), 10);
+  const tabIndex = parseInt(getAttribute(shadowHostNode, 'tabindex'), 10);
   if (isNaN(tabIndex) || tabIndex >= 0) {
     return true;
   }

@@ -20,6 +20,7 @@ The following are considered tabbable:
 - the first `<summary>` element directly under a `<details>` element
 - `<details>` element without a `<summary>` element
 - elements with a [`contenteditable`](https://html.spec.whatwg.org/multipage/interaction.html#attr-contenteditable) attribute that's empty, `true`, or `plaintext-only` (case-insensitive; other values, including invalid ones like `inherit`, are ignored)
+    - A nested editable element does not get a separate tab stop by default. Give it `tabindex="0"` to include it. Controls that can receive focus independently are still included. Potential scroll containers (`overflow: auto` or `scroll`) are still included even if a browser skips them.
 - anything with a non-negative `tabindex` attribute
 
 Any of the above will _not_ be considered tabbable, though, if any of the following are also true about it:
