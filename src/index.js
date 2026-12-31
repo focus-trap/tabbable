@@ -36,6 +36,7 @@ const propertyReader = function (prototype, name) {
   return getter ? (node) => getter.call(node) : (node) => node[name];
 };
 const nodePrototype = typeof Node === 'function' && Node.prototype;
+const getNodeType = /* #__PURE__ */ propertyReader(nodePrototype, 'nodeType');
 const getParentNode = /* #__PURE__ */ propertyReader(
   nodePrototype,
   'parentNode'
@@ -67,7 +68,9 @@ const getAttribute = function (node, name) {
 };
 
 const getFlatParent = function (node) {
-  return (node.nodeType === 1 && getAssignedSlot(node)) || getParentNode(node);
+  return (
+    (getNodeType(node) === 1 && getAssignedSlot(node)) || getParentNode(node)
+  );
 };
 
 const getRootNode =

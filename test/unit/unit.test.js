@@ -489,6 +489,22 @@ describe('contenteditable values', () => {
     expect(tabbable(container, options)).toEqual([host, child]);
   });
 
+  it('follows a slotted form when a control masks nodeType', () => {
+    const host = document.createElement('div');
+    host.innerHTML =
+      '<form tabindex="0"><input type="hidden" name="nodeType"></form>';
+    const form = host.firstElementChild;
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<details><summary>More</summary><slot></slot></details>';
+    // jsdom does not expose named controls as form properties.
+    Object.defineProperty(form, 'nodeType', { value: form.firstElementChild });
+    expect(isTabbable(form, options)).toBe(false);
+    expect(isFocusable(form, options)).toBe(false);
+    root.firstElementChild.open = true;
+    expect(isTabbable(form, options)).toBe(true);
+    expect(isFocusable(form, options)).toBe(true);
+  });
+
   it('reads the namespace of an editing boundary even if a field masks it', () => {
     const container = document.createElement('div');
     container.innerHTML =

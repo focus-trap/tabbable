@@ -126,6 +126,28 @@ describe('contenteditable values', () => {
     expect(focusable(container)).to.eql([form]);
   });
 
+  it('follows a slotted form when a control masks nodeType', () => {
+    const host = document.createElement('div');
+    host.innerHTML =
+      '<form tabindex="0"><input type="hidden" name="nodeType"></form>';
+    const form = host.firstElementChild;
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<details><summary>More</summary><slot></slot></details>';
+    document.body.append(host);
+    const check = (expected) => {
+      for (const getShadowRoot of [false, true]) {
+        const options = { displayCheck: 'none', getShadowRoot };
+        expect(isTabbable(form, options)).to.eql(expected);
+        expect(isFocusable(form, options)).to.eql(expected);
+        expect(tabbable(host, options).includes(form)).to.eql(expected);
+        expect(focusable(host, options).includes(form)).to.eql(expected);
+      }
+    };
+    check(false);
+    root.firstElementChild.open = true;
+    check(true);
+  });
+
   it('respects a detached editing boundary with named form controls', () => {
     const container = document.createElement('div');
     container.innerHTML =
