@@ -17,7 +17,7 @@
   />
   <!-- no href -> neither tabbable nor focusable (excluded by the selector) -->
   <area id="area-no-href" shape="circle" coords="160,80,35" alt="no href" />
-  <!-- href but negative tabindex -> focusable but NOT tabbable -->
+  <!-- Negative tabindex prevents tabbing. Programmatic focus varies by browser. -->
   <area
     id="area-negative-tabindex"
     shape="rect"

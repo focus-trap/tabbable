@@ -404,7 +404,76 @@ const isZeroArea = function (node) {
   const { width, height } = node.getBoundingClientRect();
   return width === 0 && height === 0;
 };
-const isHidden = function (node, { displayCheck, getShadowRoot }) {
+
+// An area can receive focus without a CSS box of its own. Look up the
+// rendered image once per search, even if a map contains many links.
+const getAreaImage = function (area, options) {
+  const map = area.parentElement;
+  const root = getRootNode(area);
+  if (
+    root?.nodeType !== 9 ||
+    map?.tagName !== 'MAP' ||
+    !map.name ||
+    map.name[0] === '#' ||
+    // Browsers disagree on implicit stops inside an editing host, even
+    // with contenteditable="false" on an area that has no box.
+    (map.isContentEditable && !hasTabIndex(area))
+  ) {
+    return;
+  }
+
+  if (!options.imageMaps) {
+    const maps = new Map();
+    const images = new Map();
+    const modals = [];
+    // Work backwards to keep the first matching map and image. Compare
+    // names literally, including characters with meaning in selectors.
+    const nodes = root.querySelectorAll('img[usemap], map[name], dialog[open]');
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      const item = nodes[i];
+      if (item.tagName === 'IMG') {
+        images.set(item.useMap, item);
+      } else if (item.tagName === 'MAP') {
+        maps.set(item.name, item);
+      } else if (isActiveModalDialog(item)) {
+        modals.push(item);
+      }
+    }
+    options.imageMaps = { maps, images, modals };
+  }
+  const { maps, images, modals } = options.imageMaps;
+  const image = images.get('#' + map.name);
+  // A modal makes the rest of the document inert, even without [inert].
+  if (
+    image &&
+    maps.get(map.name) === map &&
+    modals.every((dialog) => dialog.contains(image) && dialog.contains(map))
+  ) {
+    return image;
+  }
+};
+
+const isHidden = function (node, options) {
+  const { displayCheck, getShadowRoot } = options;
+  if (
+    node.tagName === 'AREA' &&
+    node.hasAttribute('href') &&
+    node.tabIndex >= 0 &&
+    node.isConnected &&
+    displayCheck !== 'none' &&
+    displayCheck !== 'non-zero-area' &&
+    !node.getClientRects().length
+  ) {
+    const image = getAreaImage(node, options);
+    // Keep the normal checks for unrelated areas and unloaded images.
+    if (image?.naturalWidth) {
+      return (
+        isInInertFlatTree(image) ||
+        getComputedStyle(image).interactivity === 'inert' ||
+        isHidden(image, { displayCheck: 'full-native', getShadowRoot })
+      );
+    }
+  }
   if (displayCheck === 'full-native') {
     if ('checkVisibility' in node) {
       // Chrome >= 105, Edge >= 105, Firefox >= 106, Safari >= 17.4
@@ -650,8 +719,18 @@ const sortByOrder = function (candidates) {
     .concat(regularTabbables);
 };
 
+// Keep the image lookup local to one invocation. Callers may reuse or freeze
+// their options, and images can be hidden or reassigned between searches.
+const searchOptions = function (options) {
+  return {
+    displayCheck: options?.displayCheck,
+    getShadowRoot: options?.getShadowRoot,
+    includeContainer: options?.includeContainer,
+  };
+};
+
 const tabbable = function (container, options) {
-  options = options || {};
+  options = searchOptions(options);
 
   let candidates;
   if (options.getShadowRoot) {
@@ -676,7 +755,7 @@ const tabbable = function (container, options) {
 };
 
 const focusable = function (container, options) {
-  options = options || {};
+  options = searchOptions(options);
 
   let candidates;
   if (options.getShadowRoot) {
@@ -701,7 +780,7 @@ const focusable = function (container, options) {
 };
 
 const isTabbable = function (node, options) {
-  options = options || {};
+  options = searchOptions(options);
   if (!node) {
     throw new Error('No node provided');
   }
@@ -719,7 +798,7 @@ const focusableCandidateSelector = /* #__PURE__ */ candidateSelectors
   .join(',');
 
 const isFocusable = function (node, options) {
-  options = options || {};
+  options = searchOptions(options);
   if (!node) {
     throw new Error('No node provided');
   }
