@@ -461,6 +461,60 @@ describe('tabbable', () => {
       });
     });
 
+    [false, true].forEach((shadow) => {
+      it(`checks the focused modal for image maps (shadow: ${shadow})`, () => {
+        const container = document.createElement('div');
+        container.innerHTML = fixtures.area;
+        const image = container.querySelector('img');
+        const map = container.querySelector('map');
+        const link = container.querySelector('#area-href');
+        map.replaceChildren(link);
+        link.style.display = 'none';
+        const first = document.createElement('dialog');
+        const host = document.createElement('div');
+        const root = shadow ? host.attachShadow({ mode: 'open' }) : host;
+        root.innerHTML = '<dialog><button>Close</button><slot></slot></dialog>';
+        const second = root.firstElementChild;
+        container.append(first, host);
+        document.body.append(container);
+        const check = (expected) => {
+          expect(tabbable(container).includes(link)).to.eql(expected);
+          expect(focusable(container).includes(link)).to.eql(expected);
+          expect(isTabbable(link)).to.eql(expected);
+          expect(isFocusable(link)).to.eql(expected);
+          link.focus();
+          expect(document.activeElement === link).to.eql(expected);
+        };
+        return image.decode().then(() => {
+          if (link.getClientRects().length) {
+            return;
+          }
+          try {
+            second.showModal();
+            check(false);
+            second.querySelector('button').blur();
+            check(false);
+            const target = shadow ? host : second;
+            target.append(map);
+            check(false);
+            target.append(image);
+            check(true);
+            first.showModal();
+            check(false);
+            first.close();
+            check(true);
+            second.close();
+            first.showModal();
+            second.showModal();
+            check(true);
+          } finally {
+            second.close();
+            first.close();
+          }
+        });
+      });
+    });
+
     it('correctly identifies tabbable elements in the "radio" example', () => {
       const expectedTabbableIds = [
         'form1-radioA',

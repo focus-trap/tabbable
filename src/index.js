@@ -405,6 +405,51 @@ const isZeroArea = function (node) {
   return width === 0 && height === 0;
 };
 
+// A light-DOM image or map may be assigned to a slot inside a dialog.
+// Named form controls can mask parentNode or assignedSlot, so bound the walk.
+const flatAncestors = function (node) {
+  const path = new Set();
+  while (node && !path.has(node)) {
+    path.add(node);
+    const next = node.assignedSlot || node.parentNode;
+    node = next?.nodeType === 11 && next.host ? next.host : next;
+  }
+  return node ? undefined : path;
+};
+
+const getBlockingModals = function (doc) {
+  // Document order doesn't tell us which modal was opened last. Follow
+  // focus into open shadow roots, then back up through the assigned slots.
+  let active = doc.activeElement;
+  if (active && active !== doc.body && active !== doc.documentElement) {
+    while (active.shadowRoot?.activeElement) {
+      active = active.shadowRoot.activeElement;
+    }
+    const path = flatAncestors(active);
+    if (path) {
+      return Array.from(path).filter(isActiveModalDialog);
+    }
+  }
+
+  // With no focus, check all reachable dialogs once per search. If several
+  // are open, avoid guessing which one is on top.
+  const modals = [];
+  const roots = [doc];
+  while (roots.length) {
+    const nodes = roots.pop().querySelectorAll('*');
+    for (let i = 0; i < nodes.length; i++) {
+      const item = nodes[i];
+      if (item.tagName === 'DIALOG' && isActiveModalDialog(item)) {
+        modals.push(item);
+      }
+      if (item.shadowRoot?.nodeType === 11) {
+        roots.push(item.shadowRoot);
+      }
+    }
+  }
+  return modals;
+};
+
 // An area can receive focus without a CSS box of its own. Look up the
 // rendered image once per search, even if a map contains many links.
 const getAreaImage = function (area, options) {
@@ -425,32 +470,39 @@ const getAreaImage = function (area, options) {
   if (!options.imageMaps) {
     const maps = new Map();
     const images = new Map();
-    const modals = [];
     // Work backwards to keep the first matching map and image. Compare
     // names literally, including characters with meaning in selectors.
-    const nodes = root.querySelectorAll('img[usemap], map[name], dialog[open]');
+    const nodes = root.querySelectorAll('img[usemap], map[name]');
     for (let i = nodes.length - 1; i >= 0; i--) {
       const item = nodes[i];
       if (item.tagName === 'IMG') {
         images.set(item.useMap, item);
-      } else if (item.tagName === 'MAP') {
+      } else {
         maps.set(item.name, item);
-      } else if (isActiveModalDialog(item)) {
-        modals.push(item);
       }
     }
-    options.imageMaps = { maps, images, modals };
+    options.imageMaps = { maps, images };
   }
-  const { maps, images, modals } = options.imageMaps;
-  const image = images.get('#' + map.name);
-  // A modal makes the rest of the document inert, even without [inert].
-  if (
-    image &&
-    maps.get(map.name) === map &&
-    modals.every((dialog) => dialog.contains(image) && dialog.contains(map))
-  ) {
-    return image;
+  const lookup = options.imageMaps;
+  const image = lookup.images.get('#' + map.name);
+  if (!image?.naturalWidth || lookup.maps.get(map.name) !== map) {
+    return;
   }
+  if (!lookup.modals) {
+    lookup.modals = getBlockingModals(root);
+  }
+  if (lookup.modals.length) {
+    const imagePath = flatAncestors(image);
+    const mapPath = flatAncestors(map);
+    if (
+      lookup.modals.some(
+        (dialog) => !imagePath?.has(dialog) || !mapPath?.has(dialog)
+      )
+    ) {
+      return;
+    }
+  }
+  return image;
 };
 
 const isHidden = function (node, options) {
@@ -466,7 +518,7 @@ const isHidden = function (node, options) {
   ) {
     const image = getAreaImage(node, options);
     // Keep the normal checks for unrelated areas and unloaded images.
-    if (image?.naturalWidth) {
+    if (image) {
       return (
         isInInertFlatTree(image) ||
         getComputedStyle(image).interactivity === 'inert' ||
